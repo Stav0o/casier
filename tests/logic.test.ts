@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { findGuide, guide, indexLwin, matchLwin, openBottle, resizeRack, windowFor, windowText } from '../src/logic';
+import { FOODS, findGuide, guide, indexLwin, matchLwin, openBottle, resizeRack, windowFor, windowText } from '../src/logic';
 import { emptyCellar, exportCellar, parseBackup } from '../src/store';
 import { parseLabel, readLabel } from '../src/scan';
 import { adopt, diff, nothingKnown, receive, remember } from '../src/sync';
@@ -24,7 +24,19 @@ describe('garde', () => {
     expect(findGuide('ST-EMILION GRAND CRU')?.name).toBe('Saint-émilion grand cru');
     expect(findGuide('Haut-Médoc')?.name).toBe('Haut-médoc');
     expect(findGuide("Appellation d'Origine Protégée Chablis")?.name).toBe('Chablis');
-    expect(findGuide('Chablis Grand Cru')).toBeNull();
+    expect(findGuide('Chablis Grand Cru')?.name).toBe('Chablis grand cru');
+    expect(findGuide('Chablis 1er Cru Montmains')?.name).toBe('Chablis premier cru');
+    expect(findGuide('Gevrey-Chambertin Premier Cru Les Cazetiers')?.name).toBe('Gevrey-chambertin');
+    expect(findGuide('Moulin-à-Vent')?.garde.rouge).toEqual([3, 10]);
+    expect(findGuide('Meursault Grand Cru')).toBeNull();
+    expect(findGuide('Premier Cru')).toBeNull();
+  });
+  it('chaque fiche est unique et bien formée', () => {
+    for (const g of guide) {
+      expect(findGuide(g.name)).toBe(g);
+      for (const f of g.foods) expect(FOODS).toHaveProperty(f);
+      for (const x of Object.values(g.garde)) if (x !== 'jeune') expect(x[1] === null || x[0] <= x[1]).toBe(true);
+    }
   });
   it('chaque fiche a une source', () => { for (const g of guide) expect(g.url).toMatch(/^https:\/\/www\.hachette-vins\.com\/.+\/\d+\/[a-z-]+$/); });
 });

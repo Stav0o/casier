@@ -22,12 +22,14 @@ export const norm = (s: string) =>
 
 const cleanAppellation = (s: string) =>
   norm(s).replace(/\b(appellation|origine|protegee|controlee|aoc|aop|d)\b/g, ' ')
-    .replace(/\b(premier|1er) cru\b.*$/, ' ').replace(/\s+/g, ' ').trim();
+    .replace(/\b1er cru\b/g, 'premier cru').replace(/\s+/g, ' ').trim();
+const byName = new Map(guide.map(g => [cleanAppellation(g.name), g]));
 
-/** Correspondance exacte seulement : une appellation voisine n'est jamais devinée. */
+/** Correspondance exacte seulement : une appellation voisine n'est jamais devinée.
+ *  Un premier cru prend sa propre fiche si elle existe, sinon celle de son appellation. */
 export function findGuide(appellation: string): GuideEntry | null {
   const a = cleanAppellation(appellation);
-  return a ? guide.find(g => norm(g.name) === a) ?? null : null;
+  return byName.get(a) ?? byName.get(a.replace(/\b(premier cru)\b.*$/, '$1')) ?? byName.get(a.replace(/\s*\bpremier cru\b.*$/, '')) ?? null;
 }
 
 export type Status = 'garder' | 'boire' | 'vite' | 'depasse' | 'inconnu';
