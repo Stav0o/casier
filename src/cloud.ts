@@ -66,6 +66,10 @@ export async function signUp(email: string, password: string) {
   await mustBeClean(); const { user } = await createUserWithEmailAndPassword(auth, email, password);
   own(user); void sendEmailVerification(user).catch(() => {}); return user;
 }
+/** Renvoie l'e-mail de vérification du compte connecté. */
+export const sendCheck = () => sendEmailVerification(auth.currentUser!);
+/** Demande au serveur si le lien reçu par e-mail a été ouvert, y compris sur un autre appareil. */
+export async function checked() { const u = auth.currentUser; if (u && !u.emailVerified) await u.reload(); return !!u?.emailVerified; }
 export const resetPassword = (email: string) => sendPasswordResetEmail(auth, email);
 
 export type SyncState = 'chargement' | 'ok' | 'attente' | 'hors-ligne';

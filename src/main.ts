@@ -219,11 +219,17 @@ function rack(r: Rack, isNew = false) {
 function accountSection() {
   if (!cloud) return '';
   if (!user) return '<section><h2>Compte</h2><p>Cette cave est seulement sur cet appareil.</p><button id="login" class="primary">Créer un compte ou se connecter</button></section>';
-  return `<section><h2>Compte</h2><p><b>${h(user.email)}</b></p><p id="sync" role="status"></p><button id="logout">Se déconnecter</button><button id="leave" class="danger">Supprimer mon compte</button></section>`;
+  return `<section><h2>Compte</h2><p><b>${h(user.email)}</b></p><p id="sync" role="status"></p>${user.emailVerified ? '' : '<div id="mail"><p>Votre adresse n’est pas encore vérifiée. Ouvrez le lien reçu par e-mail, en regardant aussi dans les indésirables. Une adresse juste vous permettra de retrouver votre cave si vous oubliez votre mot de passe.</p><button id="verify">Renvoyer l’e-mail de vérification</button></div>'}<button id="logout">Se déconnecter</button><button id="leave" class="danger">Supprimer mon compte</button></section>`;
 }
 function bindAccount() {
   showSync();
   $('#login')?.addEventListener('click', async () => { await setFlag('sans-compte', ''); welcome(); });
+  $('#verify')?.addEventListener('click', async e => {
+    const b = e.target as HTMLButtonElement; b.disabled = true;
+    try { await cloud!.sendCheck(); toast(`E-mail envoyé à ${user!.email}. Regardez aussi les indésirables.`); } catch (er) { toast(cloud!.explain(er)); }
+    b.disabled = false;
+  });
+  if (user && !user.emailVerified) cloud!.checked().then(ok => { if (ok) $('#mail')?.remove(); }).catch(() => { /* hors ligne : la demande reste affichée */ });
   $('#logout')?.addEventListener('click', async () => {
     if (!(await cloud!.allSent()) && !confirm('Des changements ne sont pas encore envoyés et seront perdus. Se déconnecter quand même ?')) return;
     const uid = user!.uid; session?.stop();
