@@ -2,12 +2,18 @@ import './style.css';
 import { CAPSULE, Cellar3D } from './cellar3d';
 import { FOODS, STATUS, findGuide, guide, indexLwin, matchLwin, mixedColors, occupied, openBottle, pairings, resizeRack, title, windowFor, windowText, type LwinIndex, type Status } from './logic';
 import { listModels, readLabel, shrink } from './scan';
-import { exportCellar, loadAi, loadCellar, loadLwin, lwinCount, parseBackup, parseLwin, saveAi, saveCellar, saveLwin } from './store';
+import { firebaseConfig } from './firebase-config';
+import { adopt } from './sync';
+import { emptyCellar, exportCellar, forgetAi, getFlag, loadAi, loadCellar, loadLwin, lwinCount, parseBackup, parseLwin, saveAi, saveCellar, saveLwin, setFlag, shelveCellar } from './store';
+import type { Session, SyncState, User } from './cloud';
 import { COLORS, type Color, type Rack, type Wine } from './types';
 
 type View = 'cave' | 'boire' | 'scan' | 'accords' | 'reglages';
 const app = document.querySelector<HTMLDivElement>('#app')!;
-let cellar = await loadCellar(), ai = await loadAi(), lwinTotal = await lwinCount(), lwinReady: Promise<LwinIndex> | null = null;
+/** Sans projet Firebase configuré, l'app fonctionne comme avant, sur l'appareil seulement. */
+const cloud = firebaseConfig.apiKey || import.meta.env.VITE_EMULATOR === '1' ? await import('./cloud') : null;
+let user: User | null = null, session: Session | null = null, stale = false, busy = false;
+let cellar = emptyCellar(), ai = await loadAi(), lwinTotal = await lwinCount(), lwinReady: Promise<LwinIndex> | null = null;
 const lwinIndex = () => (lwinReady ??= loadLwin().then(indexLwin).catch(() => { lwinReady = null; return { rows: [], hay: [] }; }));
 let view: View = 'cave', placing: string | null = null, highlight: string | null = null, layer = 0, list = false, food = '', query = '';
 let scene: Cellar3D | null = null;
@@ -16,7 +22,7 @@ const today = () => new Date().toLocaleDateString('sv');
 const h = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const $ = <T extends HTMLElement>(s: string, root: ParentNode = document) => root.querySelector<T>(s)!;
 const newId = () => crypto.randomUUID();
-const save = async () => { try { await saveCellar(cellar); } catch { toast('Enregistrement impossible : la mémoire de l’iPhone est peut-être pleine.'); } };
+const save = async () => { if (session) { session.save(); return; } try { await saveCellar(cellar); } catch { toast('Enregistrement impossible : la mémoire de l’appareil est peut-être pleine.'); } };
 const stock = () => cellar.wines.filter(w => w.qty > 0);
 
 function toast(t: string) {
@@ -25,7 +31,7 @@ function toast(t: string) {
 }
 function sheet(html: string, cls = '') {
   const d = document.createElement('dialog'); d.className = `sheet ${cls}`; d.innerHTML = `<button class="close" aria-label="Fermer">Fermer</button>${html}`;
-  document.body.append(d); d.addEventListener('close', () => d.remove()); $('.close', d).onclick = () => d.close();
+  document.body.append(d); d.addEventListener('close', () => { d.remove(); setTimeout(refresh); }); $('.close', d).onclick = () => d.close();
   d.addEventListener('click', e => { if (e.target === d) d.close(); }); d.showModal(); return d;
 }
 const dot = (c: Color | null) => `<i class="dot" style="background:${CAPSULE[c ?? 'inconnue']}"></i>`;
@@ -35,8 +41,16 @@ function row(w: Wine) {
 }
 const bindRows = () => document.querySelectorAll<HTMLElement>('[data-wine]').forEach(b => (b.onclick = () => showWine(b.dataset.wine!)));
 
+/** Un autre appareil a modifié la cave : on réaffiche, sauf si une saisie est en cours. */
+function refresh() {
+  if (!stale || busy || document.querySelector('dialog') || document.activeElement?.matches('input,select,textarea')) return;
+  render();
+}
+const SYNC: Record<SyncState, string> = { chargement: 'Chargement de la cave…', ok: 'Cave enregistrée dans votre compte.', attente: 'Envoi en cours. Sans réseau, il reprendra tout seul.', 'hors-ligne': 'Hors ligne. Vos changements partiront au retour du réseau.' };
+const showSync = () => { const e = document.querySelector('#sync'); if (e && session) e.textContent = SYNC[session.state()]; };
+
 function render() {
-  scene?.dispose(); scene = null;
+  scene?.dispose(); scene = null; stale = false;
   const tabs: [View, string][] = [['cave', 'Cave'], ['boire', 'À boire'], ['scan', 'Scanner'], ['accords', 'Accords'], ['reglages', 'Réglages']];
   app.innerHTML = `<main class="${view}"></main><nav>${tabs.map(([v, t]) => `<button data-v="${v}" ${v === view ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav>`;
   document.querySelectorAll<HTMLElement>('nav button').forEach(b => (b.onclick = () => { view = b.dataset.v as View; placing = null; highlight = null; render(); }));
@@ -97,12 +111,13 @@ function scan() {
   const go = async (files: File[]) => {
     if (!files.length) return; const m = $('main');
     m.innerHTML = '<header><h1>Lecture de l’étiquette…</h1><p>Quelques secondes.</p></header>';
-    let photo = '';
+    let photo = ''; busy = true;
     try {
       photo = await shrink(files[0]!, 420, 0.75);
       const label = await readLabel(await Promise.all(files.slice(0, 2).map(f => shrink(f, 1400))), ai);
       if (view === 'scan') { render(); edit({ ...blank(), ...label, photo, origin: 'scan' }, true); }
     } catch (e) { if (view === 'scan') { render(); toast((e as Error).message); if (photo) edit({ ...blank(), photo }, true); } }
+    finally { busy = false; }
   };
   for (const s of ['#front', '#files']) $<HTMLInputElement>(s).onchange = e => go([...((e.target as HTMLInputElement).files ?? [])]);
   $('#manual').onclick = () => edit(blank(), true);
@@ -158,16 +173,17 @@ function showWine(id: string) {
 }
 
 function reglages() {
-  $('main').innerHTML = `<header><h1>Réglages</h1></header>
+  $('main').innerHTML = `<header><h1>Réglages</h1></header>${accountSection()}
     <section><h2>Casiers</h2>${cellar.racks.map(r => `<button class="row" data-rack="${h(r.id)}"><span><b>${h(r.name)}</b><small>${r.cols} colonnes, ${r.rows} rangées, ${r.depth} en profondeur</small></span></button>`).join('')}<button id="addrack">Ajouter un casier</button></section>
     <section><h2>Scan par IA</h2><label>Clé Gemini<input id="key" type="password" autocomplete="off" value="${h(ai.key)}"></label><label>Modèle<input id="model" list="models" value="${h(ai.model)}"><datalist id="models"></datalist></label><button id="test">Enregistrer et tester</button><p class="fine">La clé reste sur cet appareil et n’est jamais incluse dans la sauvegarde. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Créer une clé gratuite</a></p></section>
-    <section><h2>Sauvegarde</h2><p>${cellar.lastBackup ? `Dernière sauvegarde : ${h(cellar.lastBackup)}.` : 'Aucune sauvegarde pour l’instant.'} iOS peut effacer les données locales, alors gardez une copie dans Fichiers.</p><button id="export">Sauvegarder ma cave</button><label class="alt">Restaurer une sauvegarde<input id="import" type="file" accept=".json,application/json"></label></section>
+    <section><h2>${user ? 'Copie de secours' : 'Sauvegarde'}</h2><p>${user ? 'Facultatif : votre cave est déjà enregistrée dans votre compte.' : `${cellar.lastBackup ? `Dernière sauvegarde : ${h(cellar.lastBackup)}.` : 'Aucune sauvegarde pour l’instant.'} Le téléphone peut effacer les données locales, alors gardez une copie dans vos fichiers.`}</p><button id="export">${user ? 'Télécharger une copie' : 'Sauvegarder ma cave'}</button><label class="alt">Restaurer une sauvegarde<input id="import" type="file" accept=".json,application/json"></label></section>
     <section><h2>Base LWIN</h2><p>${lwinTotal ? `${lwinTotal.toLocaleString('fr')} vins chargés.` : 'Pas encore chargée. Le scan fonctionne sans elle, mais l’identité du vin n’est pas recoupée.'}</p><button id="getlw">${lwinTotal ? 'Recharger LWIN' : 'Charger LWIN'}</button><label class="alt">Utiliser mon propre fichier lwin.json<input id="lw" type="file" accept=".json,application/json"></label><p class="fine">LWIN, par Liv-ex, licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Modifié : colonnes réduites, spiritueux, coffrets et fiches supprimées retirés. Environ 5 Mo à télécharger, de préférence en Wi-Fi.</p></section>
     ${cellar.opened.length ? `<section><h2>Bouteilles ouvertes</h2>${cellar.opened.slice(0, 50).map(o => `<p>${h(o.date)} : ${h(o.title)}</p>`).join('')}</section>` : ''}`;
+  bindAccount();
   document.querySelectorAll<HTMLElement>('[data-rack]').forEach(b => (b.onclick = () => rack(cellar.racks.find(r => r.id === b.dataset.rack)!)));
   $('#addrack').onclick = () => rack({ id: newId(), name: `Casier ${String.fromCharCode(65 + cellar.racks.length)}`, cols: 6, rows: 5, depth: 1 }, true);
   $('#test').onclick = async () => {
-    ai = { key: $<HTMLInputElement>('#key').value.trim(), model: $<HTMLInputElement>('#model').value.trim() }; await saveAi(ai);
+    ai = { key: $<HTMLInputElement>('#key').value.trim(), model: $<HTMLInputElement>('#model').value.trim() }; await saveAi(ai, user?.uid);
     if (!ai.key) return toast('Clé effacée.');
     try { const m = await listModels(ai.key); $('#models').innerHTML = m.map(x => `<option>${h(x)}</option>`).join(''); toast(m.includes(ai.model) ? 'Clé valide, scan prêt.' : `Clé valide, mais modèle introuvable. Disponibles : ${m.slice(0, 4).join(', ')}`); } catch (e) { toast((e as Error).message); }
   };
@@ -199,5 +215,70 @@ function rack(r: Rack, isNew = false) {
   $('form', d).onsubmit = async e => { e.preventDefault(); const v = new FormData(e.target as HTMLFormElement); resizeRack(cellar, { id: r.id, name: String(v.get('name')), cols: +v.get('cols')!, rows: +v.get('rows')!, depth: +v.get('depth')! }); await save(); d.close(); render(); };
   d.querySelector('#rm')?.addEventListener('click', async () => { resizeRack(cellar, { ...r, cols: 0 }); cellar.racks = cellar.racks.filter(x => x.id !== r.id); await save(); d.close(); render(); });
 }
+
+function accountSection() {
+  if (!cloud) return '';
+  if (!user) return '<section><h2>Compte</h2><p>Cette cave est seulement sur cet appareil.</p><button id="login" class="primary">Créer un compte ou se connecter</button></section>';
+  return `<section><h2>Compte</h2><p><b>${h(user.email)}</b></p><p id="sync" role="status"></p><button id="logout">Se déconnecter</button><button id="leave" class="danger">Supprimer mon compte</button></section>`;
+}
+function bindAccount() {
+  showSync();
+  $('#login')?.addEventListener('click', async () => { await setFlag('sans-compte', ''); welcome(); });
+  $('#logout')?.addEventListener('click', async () => {
+    if (!(await cloud!.allSent()) && !confirm('Des changements ne sont pas encore envoyés et seront perdus. Se déconnecter quand même ?')) return;
+    session?.stop(); await cloud!.logOut(); location.reload();
+  });
+  $('#leave')?.addEventListener('click', () => {
+    const d = sheet(`<h2>Supprimer votre compte ?</h2><p>Votre cave, vos photos et votre historique seront effacés définitivement, sur tous vos appareils.</p><form><label>Mot de passe<input name="pw" type="password" autocomplete="current-password" required></label><p class="error" role="alert"></p><button class="primary">Supprimer définitivement</button></form>`);
+    $('form', d).onsubmit = async e => {
+      e.preventDefault(); const b = $<HTMLButtonElement>('form button', d), uid = user!.uid; b.disabled = true;
+      try { await cloud!.removeAccount($<HTMLInputElement>('[name=pw]', d).value); await forgetAi(uid); location.reload(); }
+      catch (er) { $('.error', d).textContent = cloud!.explain(er); b.disabled = false; }
+    };
+  });
+}
+
+/** Écran d'accueil : créer un compte, se connecter, ou continuer sans compte. */
+function welcome(mode: 'creer' | 'entrer' = 'creer', email = '') {
+  scene?.dispose(); scene = null; const make = mode === 'creer';
+  app.innerHTML = `<main class="welcome"><header><img src="./icon-192.png" alt="" width="64" height="64"><h1>${make ? 'Votre cave, sur tous vos appareils' : 'Retrouver votre cave'}</h1><p>${make ? 'Avec un compte, chaque bouteille est enregistrée automatiquement.' : 'Connectez-vous avec l’e-mail de votre compte.'}</p></header>
+    <form><label>E-mail<input name="email" type="email" autocomplete="username" autocapitalize="none" required value="${h(email)}"></label>
+    <label>Mot de passe<input name="pw" type="password" autocomplete="${make ? 'new-password' : 'current-password'}" required minlength="${make ? 8 : 1}">${make ? '<small>8 caractères au minimum.</small>' : ''}</label>
+    <p class="error" role="alert"></p><button class="primary">${make ? 'Créer mon compte' : 'Me connecter'}</button></form>
+    <button id="swap">${make ? 'J’ai déjà un compte' : 'Créer un compte'}</button>${make ? '' : '<button id="forgot" class="quiet">Mot de passe oublié</button>'}<button id="alone" class="quiet">Continuer sans compte</button>
+    ${make ? '<p class="fine">Votre e-mail et votre cave sont enregistrés chez Google Firebase. Les autres utilisateurs n’y ont pas accès, mais la personne qui gère Casier peut techniquement les consulter. Vous pouvez supprimer votre compte à tout moment dans les réglages.</p>' : ''}</main>`;
+  const mail = $<HTMLInputElement>('[name=email]'), err = $('.error');
+  $('#swap').onclick = () => welcome(make ? 'entrer' : 'creer', mail.value);
+  $('#alone').onclick = async () => { await setFlag('sans-compte', '1'); cellar = await loadCellar(); ai = await loadAi(); view = 'cave'; render(); };
+  $('#forgot')?.addEventListener('click', async () => {
+    if (!mail.value || !mail.checkValidity()) { err.textContent = 'Indiquez d’abord votre e-mail.'; mail.focus(); return; }
+    try { await cloud!.resetPassword(mail.value); toast('Si un compte existe avec cet e-mail, un lien vient d’être envoyé. Regardez aussi les indésirables.'); } catch (e) { err.textContent = cloud!.explain(e); }
+  });
+  $('form').onsubmit = async e => {
+    e.preventDefault(); const b = $<HTMLButtonElement>('form button'), pw = $<HTMLInputElement>('[name=pw]').value;
+    if (make && pw.length < 8) { err.textContent = 'Choisissez un mot de passe d’au moins 8 caractères.'; return; }
+    b.disabled = true; err.textContent = '';
+    try { await enter(await (make ? cloud!.signUp(mail.value, pw) : cloud!.signIn(mail.value, pw))); }
+    catch (er) { err.textContent = cloud!.explain(er); b.disabled = false; }
+  };
+}
+async function enter(u: User) {
+  user = u; cellar = emptyCellar(); ai = await loadAi(u.uid); view = 'cave';
+  app.innerHTML = '<main><header><h1>Chargement de votre cave…</h1><p>La première fois sur un appareil, une connexion à Internet est nécessaire.</p></header></main>';
+  session = cloud!.connect(u.uid, () => cellar, { ready: () => { render(); void offerLocal(u.uid); }, change: () => { stale = true; refresh(); }, state: showSync, error: toast });
+}
+/** Une cave créée sans compte existe sur cet appareil : proposer de l'ajouter, une seule fois par compte. */
+async function offerLocal(uid: string) {
+  const local = await loadCellar(), n = local.wines.reduce((a, w) => a + w.qty, 0), flag = `transfert-${uid}`;
+  if (!local.wines.length || (await getFlag(flag))) return;
+  const d = sheet(`<h2>Ajouter la cave de cet appareil ?</h2><p>${n} bouteille${n > 1 ? 's' : ''} enregistrée${n > 1 ? 's' : ''} ici avant la création du compte. ${cellar.wines.length ? 'Elles arriveront dans « À ranger », car ce compte contient déjà des vins.' : 'Leurs emplacements seront conservés.'}</p><div class="actions"><button class="primary" id="yes">Ajouter à mon compte</button><button id="no">Ne pas ajouter</button></div>`);
+  $('#yes', d).onclick = async () => { adopt(cellar, structuredClone(local)); await save(); await shelveCellar(local); d.close(); render(); toast('Cave ajoutée à votre compte.'); };
+  $('#no', d).onclick = async () => { await setFlag(flag, 'non'); d.close(); };
+}
+
 void navigator.storage?.persist?.();
-render();
+document.addEventListener('focusout', () => setTimeout(refresh));
+const known = cloud ? await cloud.currentUser() : null;
+if (known) await enter(known);
+else if (cloud && !(await getFlag('sans-compte'))) welcome();
+else { cellar = await loadCellar(); render(); }

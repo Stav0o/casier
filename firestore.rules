@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function own(uid) { return request.auth != null && request.auth.uid == uid; }
+    function str(v, n) { return v is string && v.size() <= n; }
+    function year(v) { return v == null || v is int; }
+
+    function validHome(d) {
+      return d.keys().hasOnly(['racks', 'lastBackup']) && d.racks is list && d.racks.size() <= 30 && str(d.lastBackup, 20);
+    }
+    function validWine(d, id) {
+      return d.keys().hasOnly(['id', 'producer', 'cuvee', 'appellation', 'vintage', 'color', 'alcohol', 'format', 'qty', 'slots',
+                               'notes', 'price', 'photo', 'lwin', 'origin', 'from', 'to', 'addedAt'])
+        && d.id == id && str(d.producer, 300) && str(d.cuvee, 300) && str(d.appellation, 300)
+        && year(d.vintage) && (d.color == null || str(d.color, 20)) && str(d.alcohol, 120) && str(d.format, 120)
+        && d.qty is int && d.qty >= 0 && d.qty <= 999 && d.slots is list && d.slots.size() <= 999
+        && str(d.notes, 5000) && str(d.price, 40) && str(d.photo, 250000) && str(d.lwin, 40)
+        && d.origin in ['scan', 'manuel'] && year(d.from) && year(d.to) && str(d.addedAt, 40);
+    }
+    function validOpened(d, id) {
+      return d.keys().hasOnly(['id', 'wineId', 'title', 'date', 'note'])
+        && d.id == id && str(d.wineId, 100) && str(d.title, 700) && str(d.date, 40) && str(d.note, 5000);
+    }
+
+    match /users/{uid} {
+      allow read, delete: if own(uid);
+      allow create, update: if own(uid) && validHome(request.resource.data);
+      match /wines/{id} {
+        allow read, delete: if own(uid);
+        allow create, update: if own(uid) && validWine(request.resource.data, id);
+      }
+      match /opened/{id} {
+        allow read, delete: if own(uid);
+        allow create, update: if own(uid) && validOpened(request.resource.data, id);
+      }
+    }
+  }
+}

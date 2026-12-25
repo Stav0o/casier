@@ -96,3 +96,11 @@ Proposition : Gemini, seule option à 0 €. Le module de scan est isolé, donc 
 3. Cave 3D et rangement.
 4. Guide sourcé : garde et accords.
 5. Mise en ligne et essai sur votre iPhone.
+
+## Comptes et synchronisation (validé le 25 décembre 2026)
+
+- Firebase, offre gratuite : e-mail et mot de passe, une cave séparée par personne.
+- Enregistrement automatique à chaque changement, y compris hors ligne, puis envoi au retour du réseau.
+- La cave créée sans compte est proposée au transfert à la première connexion.
+- Chaque compte n'accède qu'à ses données (`firestore.rules`). La clé IA n'est pas synchronisée.
+- Le scan pour d'autres utilisateurs reste à décider : les conditions de Gemini exigent l'offre payante dans l'EEE.

@@ -29,3 +29,5 @@ form,.actions{display:flex;flex-direction:column;gap:12px}.two{display:grid;grid
 fieldset{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:0}.pick{display:flex;gap:10px;align-items:center;min-height:44px}.pick input{width:22px;min-height:22px;flex:none}.error{color:var(--rust)}
 .toast{position:fixed;inset:auto 16px calc(env(safe-area-inset-bottom) + 84px);max-width:520px;margin:auto;padding:13px 16px;background:var(--ink);color:#fff;border-radius:12px;z-index:9}
 button:disabled{opacity:.6;cursor:default}
+.welcome{justify-content:center;max-width:460px}.welcome header{flex-direction:column;align-items:flex-start;gap:12px}.welcome header img{border-radius:14px}.welcome h1{font-size:2rem}
+.quiet{background:none;border-color:transparent;color:var(--wine)}.error:empty{display:none}

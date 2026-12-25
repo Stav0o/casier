@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { findGuide, guide, indexLwin, matchLwin, openBottle, resizeRack, windowFor, windowText } from '../src/logic';
 import { emptyCellar, exportCellar, parseBackup } from '../src/store';
 import { parseLabel, readLabel } from '../src/scan';
+import { adopt, diff, nothingKnown, receive, remember } from '../src/sync';
 import type { Wine } from '../src/types';
 const wine = (o: Partial<Wine> = {}): Wine => ({ id: 'w', producer: 'Domaine Test', cuvee: '', appellation: 'Margaux', vintage: 2015, color: 'rouge', alcohol: '', format: '', qty: 2, slots: [], notes: '', price: '', photo: '', lwin: '', origin: 'manuel', from: null, to: null, addedAt: '', ...o });
 
@@ -53,5 +54,27 @@ describe('scan', () => {
   it('rapproche LWIN', () => {
     const r = [{ id: '1', name: 'Château Test, Margaux', producer: 'Test', region: 'Bordeaux', color: 'Red' }, { id: '2', name: 'Autre', producer: 'Autre', region: 'Rhône', color: 'Red' }];
     expect(matchLwin(indexLwin(r), { producer: 'Chateau TEST', cuvee: '', appellation: 'Margaux' }).map(x => x.id)).toEqual(['1']); expect(matchLwin(indexLwin(r), { producer: 'Château', cuvee: '', appellation: '' })).toEqual([]);
+  });
+});
+describe('synchronisation', () => {
+  const at = { wineId: 'w', title: 'T', date: '2026-01-01', note: '' };
+  it('n’envoie que ce qui change', () => {
+    const c = emptyCellar(), k = nothingKnown(); c.wines = [wine({ id: 'a' }), wine({ id: 'b' })];
+    remember(k, diff(k, c)); expect(diff(k, c)).toEqual([]);
+    c.wines[1]!.qty = 5; expect(diff(k, c).map(o => [o.col, o.id])).toEqual([['wines', 'b']]); remember(k, diff(k, c));
+    c.wines = c.wines.filter(w => w.id !== 'a'); expect(diff(k, c)).toEqual([{ col: 'wines', id: 'a', data: null }]);
+  });
+  it('reçoit sans casser une fiche ouverte, ni renvoyer en boucle', () => {
+    const c = emptyCellar(), k = nothingKnown(), mine = wine({ id: 'a' }); c.wines = [mine]; remember(k, diff(k, c));
+    expect(receive(k, c, 'wines', [{ ...mine }])).toBe(false);
+    expect(receive(k, c, 'wines', [{ ...mine, qty: 9 }, wine({ id: 'z' })])).toBe(true);
+    expect(c.wines[0]).toBe(mine); expect(mine.qty).toBe(9); expect(diff(k, c)).toEqual([]);
+  });
+  it('ignore une fiche invalide venue du réseau', () => { const c = emptyCellar(); receive(nothingKnown(), c, 'wines', [{ ...wine(), photo: 'https://x.test/a' }]); expect(c.wines).toEqual([]); });
+  it('transfère la cave locale', () => {
+    const vide = emptyCellar(), local = emptyCellar(); local.wines = [wine({ slots: ['a:0:0:0'] })]; local.opened = [{ ...at }];
+    adopt(vide, structuredClone(local)); expect(vide.wines[0]!.slots).toEqual(['a:0:0:0']);
+    const plein = emptyCellar(); plein.wines = [wine({ id: 'x', slots: ['a:0:0:0'] })]; adopt(plein, structuredClone(local));
+    expect(plein.wines.map(w => w.slots.length)).toEqual([1, 0]); expect(plein.opened).toHaveLength(1);
   });
 });
