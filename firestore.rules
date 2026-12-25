@@ -21,6 +21,9 @@ service cloud.firestore {
       return d.keys().hasOnly(['id', 'wineId', 'title', 'date', 'note'])
         && d.id == id && str(d.wineId, 100) && str(d.title, 700) && str(d.date, 40) && str(d.note, 5000);
     }
+    function validAi(d) {
+      return d.keys().hasOnly(['key', 'model']) && str(d.key, 300) && str(d.model, 100);
+    }
 
     match /users/{uid} {
       allow read, delete: if own(uid);
@@ -32,6 +35,10 @@ service cloud.firestore {
       match /opened/{id} {
         allow read, delete: if own(uid);
         allow create, update: if own(uid) && validOpened(request.resource.data, id);
+      }
+      match /private/ai {
+        allow read, delete: if own(uid);
+        allow create, update: if own(uid) && validAi(request.resource.data);
       }
     }
   }

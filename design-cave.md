@@ -79,7 +79,7 @@ Proposition : Gemini, seule option à 0 €. Le module de scan est isolé, donc 
 - Hébergement gratuit en HTTPS. Le code est en ligne ; votre cave ne l'est pas.
 - Données dans la mémoire locale de l'app (IndexedDB), avec demande de stockage persistant.
 - Export et import d'un fichier de sauvegarde, avec rappel, car iOS peut effacer les données locales.
-- Vous saisissez la clé IA vous-même dans les réglages. Elle reste sur l'iPhone, hors du code et des sauvegardes.
+- Vous saisissez la clé IA vous-même dans les réglages. Elle reste hors du code et des sauvegardes. Avec un compte, elle y est enregistrée.
 - Photos réduites avant envoi.
 
 ## À vérifier pendant la construction
@@ -102,5 +102,5 @@ Proposition : Gemini, seule option à 0 €. Le module de scan est isolé, donc 
 - Firebase, offre gratuite : e-mail et mot de passe, une cave séparée par personne.
 - Enregistrement automatique à chaque changement, y compris hors ligne, puis envoi au retour du réseau.
 - La cave créée sans compte est proposée au transfert à la première connexion.
-- Chaque compte n'accède qu'à ses données (`firestore.rules`). La clé IA n'est pas synchronisée.
+- Chaque compte n'accède qu'à ses données (`firestore.rules`). La clé IA est enregistrée dans le compte, à la demande de l'utilisateur, et le suit sur ses appareils.
 - Le scan pour d'autres utilisateurs reste à décider : les conditions de Gemini exigent l'offre payante dans l'EEE.

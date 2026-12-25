@@ -1,8 +1,9 @@
 import { deleteApp, initializeApp } from 'firebase/app';
 import { EmailAuthProvider, browserLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, deleteUser, indexedDBLocalPersistence, initializeAuth, onAuthStateChanged, reauthenticateWithCredential, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth';
-import { clearIndexedDbPersistence, collection, connectFirestoreEmulator, doc, getDocsFromServer, initializeFirestore, onSnapshot, persistentLocalCache, persistentMultipleTabManager, terminate, waitForPendingWrites, writeBatch } from 'firebase/firestore';
+import { clearIndexedDbPersistence, collection, connectFirestoreEmulator, doc, getDocsFromServer, initializeFirestore, onSnapshot, persistentLocalCache, persistentMultipleTabManager, setDoc, terminate, waitForPendingWrites, writeBatch } from 'firebase/firestore';
 import { firebaseConfig } from './firebase-config';
 import { diff, nothingKnown, receive, receiveHome, remember, type Op } from './sync';
+import type { AiSettings } from './store';
 import type { Cellar } from './types';
 
 const emulator = import.meta.env.VITE_EMULATOR === '1';
@@ -73,13 +74,13 @@ export async function checked() { const u = auth.currentUser; if (u && !u.emailV
 export const resetPassword = (email: string) => sendPasswordResetEmail(auth, email);
 
 export type SyncState = 'chargement' | 'ok' | 'attente' | 'hors-ligne';
-export interface Session { save(): void; state(): SyncState; stop(): void }
+export interface Session { save(): void; saveAi(a: AiSettings): void; state(): SyncState; stop(): void }
 
-/** Relie la cave en mémoire au compte. `onChange` n'est appelé que si un autre appareil a modifié quelque chose. */
-export function connect(uid: string, cellar: () => Cellar, on: { ready(): void; change(): void; state(): void; error(m: string): void }): Session {
-  const known = nothingKnown(), home = doc(db, 'users', uid);
+/** Relie la cave en mémoire au compte. `change` n'est appelé que si un autre appareil a modifié quelque chose. `ai` reçoit la clé du compte, ou `null` une seule fois si le compte n'en a jamais eu. */
+export function connect(uid: string, cellar: () => Cellar, on: { ready(): void; ai(a: AiSettings | null): void; change(): void; state(): void; error(m: string): void }): Session {
+  const known = nothingKnown(), home = doc(db, 'users', uid), aiDoc = doc(home, 'private', 'ai');
   const meta = { home: { pending: false, cache: true }, wines: { pending: false, cache: true }, opened: { pending: false, cache: true } };
-  const got = { home: false, wines: false, opened: false }; let isReady = false;
+  const got = { home: false, wines: false, opened: false, ai: false }; let asked = false; let isReady = false;
   const fail = (e: { code?: string }) => on.error(e.code === 'permission-denied' ? 'Votre compte n’a pas pu enregistrer cette modification.' : e.code === 'resource-exhausted' ? 'Le quota gratuit du jour est atteint. Vos changements partiront plus tard.' : 'La synchronisation a échoué. Vérifiez votre connexion.');
   const write = (ops: Op[]) => {
     remember(known, ops);
@@ -90,9 +91,10 @@ export function connect(uid: string, cellar: () => Cellar, on: { ready(): void; 
     }
   };
   const save = () => { if (isReady) write(diff(known, cellar())); };
+  const open = () => { if (isReady || !Object.values(got).every(Boolean)) return false; isReady = true; if (!known.home) save(); on.ready(); return true; };
   const settle = (k: keyof typeof meta, m: { hasPendingWrites: boolean; fromCache: boolean }, changed: boolean, usable = true) => {
     meta[k] = { pending: m.hasPendingWrites, cache: m.fromCache }; if (usable) got[k] = true;
-    if (!isReady && got.home && got.wines && got.opened) { isReady = true; if (!known.home) save(); on.ready(); } else if (isReady && changed) on.change();
+    if (!open() && isReady && changed) on.change();
     on.state();
   };
   const opt = { includeMetadataChanges: true };
@@ -101,8 +103,14 @@ export function connect(uid: string, cellar: () => Cellar, on: { ready(): void; 
     onSnapshot(home, opt, s => settle('home', s.metadata, s.exists() && receiveHome(known, cellar(), s.data()), s.exists() || !s.metadata.fromCache), fail),
     ...(['wines', 'opened'] as const).map(c => onSnapshot(collection(home, c), opt, s => settle(c, s.metadata, receive(known, cellar(), c, s.docs.map(d => d.data())), true), fail)),
   ];
+  // Une clé effacée reste une fiche vide : elle ne doit pas revenir depuis un autre appareil.
+  offs.push(onSnapshot(aiDoc, opt, s => {
+    const d = s.data(), server = !s.metadata.fromCache;
+    if (d && typeof d.key === 'string' && typeof d.model === 'string') on.ai({ key: d.key, model: d.model }); else if (server && !asked) on.ai(null);
+    asked ||= server; got.ai = true; if (open()) on.state();
+  }, () => { got.ai = true; if (open()) on.state(); }));
   const all = () => Object.values(meta);
-  return { save, stop: () => offs.forEach(f => f()), state: () => (!isReady ? 'chargement' : all().some(m => m.pending) ? 'attente' : all().some(m => m.cache) ? 'hors-ligne' : 'ok') };
+  return { save, saveAi: a => { setDoc(aiDoc, { key: a.key, model: a.model }).catch(fail); }, stop: () => offs.forEach(f => f()), state: () => (!isReady ? 'chargement' : all().some(m => m.pending) ? 'attente' : all().some(m => m.cache) ? 'hors-ligne' : 'ok') };
 }
 
 const forget = async () => { await terminate(db); const ok = await wipe(8); await deleteApp(fb).catch(() => {}); return ok; };
@@ -122,7 +130,7 @@ export async function removeAccount(password: string) {
   const u = auth.currentUser!; await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email!, password));
   const home = doc(db, 'users', u.uid), refs = [];
   for (const c of ['wines', 'opened']) refs.push(...(await getDocsFromServer(collection(home, c))).docs.map(d => d.ref));
-  refs.push(home);
+  refs.push(doc(home, 'private', 'ai'), home);
   for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
   leaving = true; localStorage.setItem(WIPE, u.uid);
   try { await deleteUser(u); } catch (e) { leaving = false; localStorage.removeItem(WIPE); throw e; }

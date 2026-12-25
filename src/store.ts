@@ -25,7 +25,7 @@ export const lwinCount = async () => (await get<number>('lwin-count')) ?? 0;
 export const saveLwin = async (text: string, count: number) => { await set('lwin-text', text); await set('lwin-count', count); };
 export interface AiSettings { key: string; model: string }
 const aiKey = (uid: string) => (uid ? `ai-${uid}` : 'ai');
-/** Une clé IA par compte et par appareil. Une clé saisie sans compte n'est donnée à un compte qu'avec l'accord de l'utilisateur. */
+/** Copie locale de la clé IA, une par compte ; l'original est dans le compte. Une clé saisie sans compte n'est donnée à un compte qu'avec l'accord de l'utilisateur. */
 export const loadAi = async (uid = ''): Promise<AiSettings> => (await get<AiSettings>(aiKey(uid))) ?? { key: '', model: 'gemini-3.5-flash-lite' };
 export async function moveAi(uid: string) { await set(aiKey(uid), await loadAi()); await del('ai'); }
 export const saveAi = (a: AiSettings, uid = '') => set(aiKey(uid), a);
