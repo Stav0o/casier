@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { findGuide, guide, matchLwin, openBottle, resizeRack, windowFor, windowText } from '../src/logic';
+import { findGuide, guide, indexLwin, matchLwin, openBottle, resizeRack, windowFor, windowText } from '../src/logic';
 import { emptyCellar, exportCellar, parseBackup } from '../src/store';
 import { parseLabel, readLabel } from '../src/scan';
 import type { Wine } from '../src/types';
@@ -46,8 +46,12 @@ describe('scan', () => {
     expect((await readLabel(['data:image/jpeg;base64,AA'], { key: 'fake', model: 'm' })).producer).toBe('X'); expect(f.mock.calls[0]![0]).not.toContain('fake');
     vi.stubGlobal('fetch', async () => new Response('', { status: 429 })); await expect(readLabel(['a,b'], { key: 'fake', model: 'm' })).rejects.toThrow('Quota');
   });
+  it('place le château demandé avant les homonymes', () => {
+    const r = ['Sichel, Margaux', 'Pavillon Rouge du Chateau Margaux, Margaux', 'Chateau Margaux Premier Cru Classe, Margaux'].map((name, i) => ({ id: `${i}`, name, producer: '', region: 'Bordeaux, Margaux', color: 'Red' }));
+    expect(matchLwin(indexLwin(r), { producer: 'Château Margaux', cuvee: '', appellation: 'Margaux' })[0]!.id).toBe('2');
+  });
   it('rapproche LWIN', () => {
     const r = [{ id: '1', name: 'Château Test, Margaux', producer: 'Test', region: 'Bordeaux', color: 'Red' }, { id: '2', name: 'Autre', producer: 'Autre', region: 'Rhône', color: 'Red' }];
-    expect(matchLwin(r, { producer: 'Chateau TEST', cuvee: '', appellation: 'Margaux' }).map(x => x.id)).toEqual(['1']); expect(matchLwin(r, { producer: 'Château', cuvee: '', appellation: '' })).toEqual([]);
+    expect(matchLwin(indexLwin(r), { producer: 'Chateau TEST', cuvee: '', appellation: 'Margaux' }).map(x => x.id)).toEqual(['1']); expect(matchLwin(indexLwin(r), { producer: 'Château', cuvee: '', appellation: '' })).toEqual([]);
   });
 });

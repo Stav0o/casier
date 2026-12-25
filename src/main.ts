@@ -1,13 +1,14 @@
 import './style.css';
 import { CAPSULE, Cellar3D } from './cellar3d';
-import { FOODS, STATUS, findGuide, guide, matchLwin, mixedColors, occupied, openBottle, pairings, resizeRack, title, windowFor, windowText, type Status } from './logic';
+import { FOODS, STATUS, findGuide, guide, indexLwin, matchLwin, mixedColors, occupied, openBottle, pairings, resizeRack, title, windowFor, windowText, type LwinIndex, type Status } from './logic';
 import { listModels, readLabel, shrink } from './scan';
-import { exportCellar, loadAi, loadCellar, loadLwin, parseBackup, parseLwin, saveAi, saveCellar, saveLwin } from './store';
-import { COLORS, type Color, type LwinRow, type Rack, type Wine } from './types';
+import { exportCellar, loadAi, loadCellar, loadLwin, lwinCount, parseBackup, parseLwin, saveAi, saveCellar, saveLwin } from './store';
+import { COLORS, type Color, type Rack, type Wine } from './types';
 
 type View = 'cave' | 'boire' | 'scan' | 'accords' | 'reglages';
 const app = document.querySelector<HTMLDivElement>('#app')!;
-let cellar = await loadCellar(), ai = await loadAi(), lwin: LwinRow[] = await loadLwin();
+let cellar = await loadCellar(), ai = await loadAi(), lwinTotal = await lwinCount(), lwinReady: Promise<LwinIndex> | null = null;
+const lwinIndex = () => (lwinReady ??= loadLwin().then(indexLwin).catch(() => { lwinReady = null; return { rows: [], hay: [] }; }));
 let view: View = 'cave', placing: string | null = null, highlight: string | null = null, layer = 0, list = false, food = '', query = '';
 let scene: Cellar3D | null = null;
 const year = new Date().getFullYear();
@@ -118,14 +119,16 @@ function edit(w: Wine, isNew: boolean) {
     <details ${w.from || w.to ? 'open' : ''}><summary>Mes propres dates d’ouverture</summary><div class="two">${f('from', 'À partir de', 'type="number" inputmode="numeric" min="1850" max="2200"')}${f('to', 'Jusqu’en', 'type="number" inputmode="numeric" min="1850" max="2200"')}</div></details>
     <label>Notes<textarea name="notes" rows="2">${h(w.notes)}</textarea></label><p class="error" role="alert"></p><button class="primary">${isNew ? 'Confirmer et ranger' : 'Enregistrer'}</button></form>`);
   const form = $<HTMLFormElement>('form', d), val = (k: string) => (form.elements.namedItem(k) as HTMLInputElement).value.trim(); let code = w.lwin;
-  const look = () => {
-    const box = $('#lwin', d); if (!lwin.length) { box.innerHTML = ''; return; }
-    const r = matchLwin(lwin, { producer: val('producer'), cuvee: val('cuvee'), appellation: val('appellation') });
+  const look = async () => {
+    const box = $('#lwin', d); if (!lwinTotal) return;
+    if (!box.innerHTML) box.innerHTML = '<p class="fine">Recherche dans LWIN…</p>';
+    const base = await lwinIndex(); if (!d.isConnected) return;
+    const r = matchLwin(base, { producer: val('producer'), cuvee: val('cuvee'), appellation: val('appellation') });
     if (code && !r.some(x => x.id === code)) code = '';
     box.innerHTML = r.length ? `<fieldset><legend>Trouvé dans LWIN</legend>${r.map(x => `<label class="pick"><input type="radio" name="lw" value="${h(x.id)}" ${x.id === code ? 'checked' : ''}>${h(x.name)} <small>${h([x.region, x.color].filter(Boolean).join(' · '))}</small></label>`).join('')}</fieldset>` : '<p class="fine">Non trouvé dans LWIN. Vous pouvez l’enregistrer quand même.</p>';
     box.querySelectorAll<HTMLInputElement>('[name=lw]').forEach(i => (i.onchange = () => { code = i.value; }));
   };
-  look(); for (const k of ['producer', 'cuvee', 'appellation']) (form.elements.namedItem(k) as HTMLInputElement).onchange = look;
+  void look(); for (const k of ['producer', 'cuvee', 'appellation']) (form.elements.namedItem(k) as HTMLInputElement).onchange = look;
   form.onsubmit = async e => {
     e.preventDefault(); const num = (k: string) => (val(k) ? +val(k) : null), err = $('.error', d);
     if (!val('producer') && !val('cuvee') && !val('appellation')) { err.textContent = 'Indiquez au moins un domaine, une cuvée ou une appellation.'; return; }
@@ -159,7 +162,7 @@ function reglages() {
     <section><h2>Casiers</h2>${cellar.racks.map(r => `<button class="row" data-rack="${h(r.id)}"><span><b>${h(r.name)}</b><small>${r.cols} colonnes, ${r.rows} rangées, ${r.depth} en profondeur</small></span></button>`).join('')}<button id="addrack">Ajouter un casier</button></section>
     <section><h2>Scan par IA</h2><label>Clé Gemini<input id="key" type="password" autocomplete="off" value="${h(ai.key)}"></label><label>Modèle<input id="model" list="models" value="${h(ai.model)}"><datalist id="models"></datalist></label><button id="test">Enregistrer et tester</button><p class="fine">La clé reste sur cet appareil et n’est jamais incluse dans la sauvegarde. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Créer une clé gratuite</a></p></section>
     <section><h2>Sauvegarde</h2><p>${cellar.lastBackup ? `Dernière sauvegarde : ${h(cellar.lastBackup)}.` : 'Aucune sauvegarde pour l’instant.'} iOS peut effacer les données locales, alors gardez une copie dans Fichiers.</p><button id="export">Sauvegarder ma cave</button><label class="alt">Restaurer une sauvegarde<input id="import" type="file" accept=".json,application/json"></label></section>
-    <section><h2>Base LWIN</h2><p>${lwin.length ? `${lwin.length.toLocaleString('fr')} vins chargés.` : 'Pas encore chargée. Le scan fonctionne sans elle, mais l’identité du vin n’est pas recoupée.'}</p><label class="alt">Charger lwin.json<input id="lw" type="file" accept=".json,application/json"></label><p class="fine">LWIN, par Liv-ex, licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Colonnes réduites par conversion.</p></section>
+    <section><h2>Base LWIN</h2><p>${lwinTotal ? `${lwinTotal.toLocaleString('fr')} vins chargés.` : 'Pas encore chargée. Le scan fonctionne sans elle, mais l’identité du vin n’est pas recoupée.'}</p><label class="alt">Charger lwin.json<input id="lw" type="file" accept=".json,application/json"></label><p class="fine">LWIN, par Liv-ex, licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Colonnes réduites par conversion.</p></section>
     ${cellar.opened.length ? `<section><h2>Bouteilles ouvertes</h2>${cellar.opened.slice(0, 50).map(o => `<p>${h(o.date)} : ${h(o.title)}</p>`).join('')}</section>` : ''}`;
   document.querySelectorAll<HTMLElement>('[data-rack]').forEach(b => (b.onclick = () => rack(cellar.racks.find(r => r.id === b.dataset.rack)!)));
   $('#addrack').onclick = () => rack({ id: newId(), name: `Casier ${String.fromCharCode(65 + cellar.racks.length)}`, cols: 6, rows: 5, depth: 1 }, true);
@@ -179,7 +182,7 @@ function reglages() {
   };
   const read = (s: string, f: (t: string) => Promise<void>) => ($<HTMLInputElement>(s).onchange = async e => { const x = (e.target as HTMLInputElement).files?.[0]; if (!x) return; try { await f(await x.text()); } catch (er) { toast((er as Error).message); } });
   read('#import', async t => { const c = parseBackup(t); if (!confirm(`Remplacer la cave actuelle par cette sauvegarde (${c.wines.length} vins) ?`)) return; cellar = c; await save(); render(); toast('Cave restaurée.'); });
-  read('#lw', async t => { const r = parseLwin(t); await saveLwin(r); lwin = r; render(); toast('Base LWIN chargée.'); });
+  read('#lw', async t => { const n = parseLwin(t).length; await saveLwin(t, n); lwinTotal = n; lwinReady = null; render(); toast('Base LWIN chargée.'); });
 }
 function rack(r: Rack, isNew = false) {
   const n = (k: 'cols' | 'rows' | 'depth', t: string, max: number) => `<label>${t}<input name="${k}" type="number" inputmode="numeric" min="1" max="${max}" value="${r[k]}" required></label>`;

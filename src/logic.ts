@@ -67,17 +67,22 @@ export const pairings = (w: Pick<Wine, 'appellation'>) => findGuide(w.appellatio
 export const mixedColors = (e: GuideEntry) =>
   new Set([...Object.keys(e.garde), ...Object.keys(e.temp)].map(c => (c === 'moelleux' || c === 'effervescent' ? 'blanc' : c))).size > 1;
 
-export function matchLwin(rows: LwinRow[], q: { producer: string; cuvee: string; appellation: string }, limit = 5): LwinRow[] {
+export interface LwinIndex { rows: LwinRow[]; hay: string[] }
+/** Normalise la base une seule fois : chaque recherche ne fait ensuite que comparer du texte. */
+export const indexLwin = (rows: LwinRow[]): LwinIndex => ({ rows, hay: rows.map(r => ` ${norm(`${r.name} ${r.producer} ${r.region}`)} `) });
+export function matchLwin({ rows, hay }: LwinIndex, q: { producer: string; cuvee: string; appellation: string }, limit = 5): LwinRow[] {
   const skip = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'l', 'd', 'et', 'vin', 'chateau', 'domaine']);
   const words = (s: string) => [...new Set(norm(s).split(' ').filter(t => t && !skip.has(t)))];
   const main = words(q.producer || q.cuvee), extra = words(`${q.cuvee} ${q.appellation}`);
   if (!main.length) return [];
   const scored: { r: LwinRow; s: number }[] = [];
-  for (const r of rows) {
-    const hay = new Set(norm(`${r.name} ${r.producer} ${r.region}`).split(' '));
-    const hit = main.filter(t => hay.has(t)).length / main.length;
+  // « Château Margaux » en tête de nom l'emporte sur les autres vins de Margaux.
+  const full = ` ${norm(q.producer || q.cuvee)} `;
+  const share = (list: string[], text: string) => list.filter(t => text.includes(` ${t} `)).length / list.length;
+  for (let i = 0; i < rows.length; i++) {
+    const text = hay[i]!, hit = share(main, text);
     if (hit < 0.6) continue;
-    scored.push({ r, s: hit * 3 + (extra.length ? extra.filter(t => hay.has(t)).length / extra.length : 0) - hay.size / 100 });
+    scored.push({ r: rows[i]!, s: hit * 3 + (extra.length ? share(extra, text) : 0) + (text.startsWith(full) ? 2 : text.includes(full) ? 1 : 0) - text.length / 600 });
   }
   return scored.sort((a, b) => b.s - a.s).slice(0, limit).map(x => x.r);
 }

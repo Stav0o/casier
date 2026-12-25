@@ -6,8 +6,10 @@ export const emptyCellar = (): Cellar => ({
 });
 export const loadCellar = async () => (await get<Cellar>('cellar')) ?? emptyCellar();
 export const saveCellar = (c: Cellar) => set('cellar', c);
-export const loadLwin = async () => (await get<LwinRow[]>('lwin')) ?? [];
-export const saveLwin = (rows: LwinRow[]) => set('lwin', rows);
+/** La base est gardée en texte brut et lue seulement au premier besoin. */
+export const loadLwin = async (): Promise<LwinRow[]> => { const t = await get<string>('lwin-text'); return t ? parseLwin(t) : []; };
+export const lwinCount = async () => (await get<number>('lwin-count')) ?? 0;
+export const saveLwin = async (text: string, count: number) => { await set('lwin-text', text); await set('lwin-count', count); };
 export interface AiSettings { key: string; model: string }
 export const loadAi = async (): Promise<AiSettings> => (await get<AiSettings>('ai')) ?? { key: '', model: 'gemini-3.5-flash-lite' };
 export const saveAi = (a: AiSettings) => set('ai', a);
@@ -33,7 +35,8 @@ export function parseBackup(text: string): Cellar {
   return c;
 }
 export function parseLwin(text: string): LwinRow[] {
-  const d: unknown = JSON.parse(text);
+  let d: unknown;
+  try { d = JSON.parse(text); } catch { throw new Error('Fichier LWIN illisible. Choisissez le fichier lwin.json converti.'); }
   if (!Array.isArray(d) || !d.length || !d.every(r => Array.isArray(r) && r.length === 5)) throw new Error('Fichier LWIN non reconnu. Utilisez le fichier lwin.json converti.');
   return d.map(r => { const [id, name, producer, region, color] = r.map(String) as [string, string, string, string, string]; return { id, name, producer, region, color }; });
 }

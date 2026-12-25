@@ -28,9 +28,10 @@ if (!path) { console.error('Indiquez le fichier LWIN : npm run lwin -- chemin/LW
 const buf = readFileSync(path), rows = /\.csv$/i.test(path) ? csv(buf.toString('utf8').replace(/^\uFEFF/, '')) : xlsx(buf);
 const key = s => String(s).toLowerCase().replace(/[^a-z]/g, ''), at = rows.findIndex(r => r.some(c => /^lwin/.test(key(c)))), head = (rows[at] ?? []).map(key);
 const col = (...n) => { for (const x of n) { const i = head.indexOf(x); if (i >= 0) return i; } return -1; };
-const c = { id: col('lwin'), name: col('displayname', 'name', 'wine'), prod: col('producername', 'producer'), country: col('country'), region: col('region'), sub: col('subregion'), color: col('colour', 'color'), type: col('type') };
+const c = { id: col('lwin'), name: col('displayname', 'name', 'wine'), prod: col('producername', 'producer'), country: col('country'), region: col('region'), sub: col('subregion'), color: col('colour', 'color'), type: col('type'), status: col('status') };
 if (c.id < 0 || c.name < 0) { console.error('Colonnes non reconnues :', rows[at < 0 ? 0 : at]); process.exit(1); }
 const g = (r, i) => (i < 0 ? '' : String(r[i] ?? '').replace(/^NA$/, '').trim());
-const data = rows.slice(at + 1).filter(r => g(r, c.id) && g(r, c.name) && (c.type < 0 || !g(r, c.type) || /wine|champagne|sparkling/i.test(g(r, c.type))))
-  .map(r => [g(r, c.id), g(r, c.name), g(r, c.prod), [g(r, c.region) || g(r, c.country), g(r, c.sub)].filter(Boolean).join(', '), g(r, c.color)]);
+// Les fiches supprimées ou fusionnées dans une autre sont écartées, comme les coffrets.
+const data = rows.slice(at + 1).filter(r => g(r, c.id) && g(r, c.name) && !/assortment case/i.test(g(r, c.name)) && (c.status < 0 || /^(live)?$/i.test(g(r, c.status))) && (c.type < 0 || !g(r, c.type) || /wine|champagne|sparkling/i.test(g(r, c.type))))
+  .map(r => [g(r, c.id).replace(/\.0$/, ''), g(r, c.name), g(r, c.prod), [g(r, c.region) || g(r, c.country), g(r, c.sub)].filter(Boolean).join(', '), g(r, c.color)]);
 writeFileSync(out, JSON.stringify(data)); console.log(`${data.length} vins écrits dans ${out}`);
