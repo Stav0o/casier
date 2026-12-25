@@ -1,0 +1,46 @@
+import { describe, expect, it, vi } from 'vitest';
+import { findGuide, guide, matchLwin, openBottle, resizeRack, windowFor, windowText } from '../src/logic';
+import { emptyCellar, exportCellar, parseBackup } from '../src/store';
+import { parseLabel, readLabel } from '../src/scan';
+import type { Wine } from '../src/types';
+const wine = (o: Partial<Wine> = {}): Wine => ({ id: 'w', producer: 'Domaine Test', cuvee: '', appellation: 'Margaux', vintage: 2015, color: 'rouge', alcohol: '', format: '', qty: 2, slots: [], notes: '', price: '', photo: '', lwin: '', origin: 'manuel', from: null, to: null, addedAt: '', ...o });
+
+describe('garde', () => {
+  it('calcule la période depuis la source', () => {
+    const w = windowFor(wine(), 2026);
+    expect([w.status, windowText(w), w.source]).toEqual(['boire', '2025 à 2035', 'guide']);
+    expect(windowFor(wine({ vintage: 2020 }), 2026).status).toBe('garder');
+    expect(windowFor(wine({ vintage: 2000 }), 2026).status).toBe('depasse');
+    expect(windowFor(wine({ vintage: 2007 }), 2026).status).toBe('vite');
+  });
+  it('n’invente rien', () => {
+    for (const o of [{ appellation: 'Margot' }, { appellation: '' }, { vintage: null }, { color: 'blanc' as const }, { color: null }, { appellation: 'Graves' }])
+      expect(windowFor(wine(o), 2026).status).toBe('inconnu');
+  });
+  it('donne la priorité à la saisie', () => expect(windowFor(wine({ from: 2030, to: 2040 }), 2026)).toMatchObject({ status: 'garder', source: 'vous' }));
+  it('reconnaît les variantes d’écriture', () => {
+    expect(findGuide('Appellation Margaux Contrôlée')?.name).toBe('Margaux');
+    expect(findGuide('ST-EMILION GRAND CRU')?.name).toBe('Saint-émilion grand cru');
+    expect(findGuide('Haut-Médoc')?.name).toBe('Haut-médoc');
+    expect(findGuide("Appellation d'Origine Protégée Chablis")?.name).toBe('Chablis');
+    expect(findGuide('Chablis Grand Cru')).toBeNull();
+  });
+  it('chaque fiche a une source', () => { for (const g of guide) expect(g.url).toMatch(/^https:\/\/www\.hachette-vins\.com\/.+\/\d+\/[a-z-]+$/); });
+});
+describe('cave', () => {
+  it('ouvre une bouteille', () => { const c = emptyCellar(); c.wines = [wine({ slots: ['a:0:0:0', 'a:1:0:0'] })]; openBottle(c, 'w', '2026-12-25'); expect([c.wines[0]!.qty, c.wines[0]!.slots.length, c.opened.length]).toEqual([1, 1, 1]); });
+  it('réduire un casier ne perd pas la bouteille', () => { const c = emptyCellar(); c.wines = [wine({ slots: ['a:5:4:0', 'a:0:0:0'] })]; resizeRack(c, { id: 'a', name: 'A', cols: 3, rows: 3, depth: 1 }); expect([c.wines[0]!.qty, c.wines[0]!.slots]).toEqual([2, ['a:0:0:0']]); });
+  it('sauvegarde et restaure', () => { const c = emptyCellar(); c.wines = [wine()]; expect(parseBackup(exportCellar(c))).toEqual(c); expect(() => parseBackup('{"a":1}')).toThrow(); expect(() => parseBackup('x')).toThrow(); });
+});
+describe('scan', () => {
+  it('nettoie la réponse', () => { const l = parseLabel('{"producer":"X","cuvee":"","appellation":"Chablis","vintage":0,"color":"inconnue"}'); expect([l.vintage, l.color]).toEqual([null, null]); expect(parseLabel('{"producer":"X","vintage":2090}', 2026).vintage).toBeNull(); expect(() => parseLabel('oops')).toThrow(); expect(() => parseLabel('{}')).toThrow(); });
+  it('envoie la clé en en-tête, jamais dans l’URL', async () => {
+    const f = vi.fn(async (_u: string, _o: RequestInit) => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"producer":"X"}' }] } }] }))); vi.stubGlobal('fetch', f);
+    expect((await readLabel(['data:image/jpeg;base64,AA'], { key: 'fake', model: 'm' })).producer).toBe('X'); expect(f.mock.calls[0]![0]).not.toContain('fake');
+    vi.stubGlobal('fetch', async () => new Response('', { status: 429 })); await expect(readLabel(['a,b'], { key: 'fake', model: 'm' })).rejects.toThrow('Quota');
+  });
+  it('rapproche LWIN', () => {
+    const r = [{ id: '1', name: 'Château Test, Margaux', producer: 'Test', region: 'Bordeaux', color: 'Red' }, { id: '2', name: 'Autre', producer: 'Autre', region: 'Rhône', color: 'Red' }];
+    expect(matchLwin(r, { producer: 'Chateau TEST', cuvee: '', appellation: 'Margaux' }).map(x => x.id)).toEqual(['1']); expect(matchLwin(r, { producer: 'Château', cuvee: '', appellation: '' })).toEqual([]);
+  });
+});

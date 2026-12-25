@@ -1,0 +1,1377 @@
+[
+ {
+  "name": "Bordeaux",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/113/bordeaux",
+  "garde": {
+   "rouge": [
+    1,
+    2
+   ]
+  },
+  "temp": {},
+  "foods": [
+   "fruits-de-mer",
+   "charcuterie"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Bordeaux supérieur",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/117/bordeaux-superieur",
+  "garde": {
+   "rouge": [
+    3,
+    5
+   ],
+   "moelleux": [
+    3,
+    7
+   ]
+  },
+  "temp": {
+   "rouge": [
+    16,
+    16
+   ],
+   "blanc": [
+    10,
+    12
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "porc",
+   "viande-blanche",
+   "gibier",
+   "fruits-de-mer",
+   "foie-gras",
+   "champignons",
+   "fromage",
+   "dessert"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Pauillac",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/12/pauillac",
+  "garde": {
+   "rouge": [
+    10,
+    20
+   ]
+  },
+  "temp": {
+   "rouge": [
+    17,
+    18
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "agneau",
+   "gibier",
+   "champignons"
+  ],
+  "note": "Certains crus ou grands millésimes : plus longtemps."
+ },
+ {
+  "name": "Pomerol",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/127/pomerol",
+  "garde": {
+   "rouge": [
+    7,
+    20
+   ]
+  },
+  "temp": {
+   "rouge": [
+    17,
+    18
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "gibier",
+   "fromage"
+  ],
+  "note": "Certains crus ou grands millésimes : plus longtemps."
+ },
+ {
+  "name": "Saint-émilion",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/129/saint-emilion",
+  "garde": {
+   "rouge": [
+    2,
+    6
+   ]
+  },
+  "temp": {
+   "rouge": [
+    16,
+    17
+   ]
+  },
+  "foods": [
+   "agneau",
+   "volaille",
+   "gibier",
+   "charcuterie"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Pessac-léognan",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/142/pessac-leognan",
+  "garde": {
+   "rouge": [
+    7,
+    20
+   ],
+   "blanc": [
+    2,
+    5
+   ]
+  },
+  "temp": {
+   "blanc": [
+    10,
+    12
+   ],
+   "rouge": [
+    17,
+    18
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "viande-blanche",
+   "gibier",
+   "plats-mijotes",
+   "poisson",
+   "fruits-de-mer",
+   "champignons",
+   "fromage"
+  ],
+  "note": "Certains crus et grands millésimes : plus longtemps."
+ },
+ {
+  "name": "Graves",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/143/graves",
+  "garde": {},
+  "temp": {
+   "blanc": [
+    10,
+    12
+   ],
+   "rouge": [
+    16,
+    17
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "viande-blanche",
+   "gibier",
+   "plats-mijotes",
+   "poisson",
+   "fruits-de-mer",
+   "fromage"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Médoc",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/145/medoc",
+  "garde": {
+   "rouge": [
+    5,
+    15
+   ]
+  },
+  "temp": {
+   "rouge": [
+    17,
+    18
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "viande-blanche",
+   "gibier",
+   "foie-gras",
+   "fromage",
+   "dessert"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Haut-médoc",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/146/haut-medoc",
+  "garde": {
+   "rouge": [
+    5,
+    15
+   ]
+  },
+  "temp": {
+   "rouge": [
+    17,
+    18
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "volaille",
+   "viande-blanche",
+   "gibier",
+   "fromage"
+  ],
+  "note": "Certains crus ou grands millésimes : plus longtemps."
+ },
+ {
+  "name": "Chablis",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/169/chablis",
+  "garde": {
+   "blanc": [
+    3,
+    5
+   ]
+  },
+  "temp": {
+   "blanc": [
+    10,
+    10
+   ]
+  },
+  "foods": [
+   "agneau",
+   "viande-blanche",
+   "plats-mijotes",
+   "poisson",
+   "fruits-de-mer",
+   "charcuterie",
+   "fromage",
+   "cuisine-epicee"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Gevrey-chambertin",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/175/gevrey-chambertin",
+  "garde": {
+   "rouge": [
+    3,
+    15
+   ]
+  },
+  "temp": {
+   "rouge": [
+    14,
+    16
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "volaille",
+   "plats-mijotes",
+   "poisson",
+   "fromage"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Sauternes",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/18/sauternes",
+  "garde": {
+   "moelleux": [
+    20,
+    null
+   ]
+  },
+  "temp": {
+   "blanc": [
+    8,
+    9
+   ]
+  },
+  "foods": [
+   "volaille",
+   "viande-blanche",
+   "poisson",
+   "charcuterie",
+   "foie-gras",
+   "fromage",
+   "dessert"
+  ],
+  "note": "Les plus grands crus se gardent bien au-delà."
+ },
+ {
+  "name": "Saint-estèphe",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/19/saint-estephe",
+  "garde": {
+   "rouge": [
+    10,
+    20
+   ]
+  },
+  "temp": {
+   "rouge": [
+    17,
+    18
+   ]
+  },
+  "foods": [
+   "volaille",
+   "gibier",
+   "plats-mijotes"
+  ],
+  "note": "Certains crus ou grands millésimes : plus longtemps."
+ },
+ {
+  "name": "Nuits-saint-georges",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/208/nuits-saint-georges",
+  "garde": {
+   "rouge": [
+    5,
+    15
+   ],
+   "blanc": [
+    2,
+    5
+   ]
+  },
+  "temp": {
+   "blanc": [
+    12,
+    14
+   ],
+   "rouge": [
+    14,
+    15
+   ]
+  },
+  "foods": [
+   "porc",
+   "viande-blanche",
+   "gibier",
+   "charcuterie",
+   "fromage",
+   "dessert"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Beaune",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/217/beaune",
+  "garde": {
+   "rouge": [
+    5,
+    10
+   ],
+   "blanc": [
+    3,
+    5
+   ]
+  },
+  "temp": {
+   "blanc": [
+    12,
+    14
+   ],
+   "rouge": [
+    16,
+    18
+   ]
+  },
+  "foods": [
+   "volaille",
+   "gibier",
+   "poisson",
+   "fruits-de-mer",
+   "charcuterie",
+   "fromage"
+  ],
+  "note": "Certains crus ou grands millésimes : plus longtemps."
+ },
+ {
+  "name": "Pommard",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/219/pommard",
+  "garde": {
+   "rouge": [
+    5,
+    10
+   ]
+  },
+  "temp": {
+   "rouge": [
+    14,
+    15
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "gibier",
+   "plats-mijotes",
+   "fromage"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Bourgogne",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/22/bourgogne",
+  "garde": {
+   "rouge": [
+    2,
+    5
+   ],
+   "blanc": [
+    2,
+    5
+   ],
+   "rosé": "jeune"
+  },
+  "temp": {
+   "blanc": [
+    10,
+    12
+   ],
+   "rosé": [
+    10,
+    12
+   ],
+   "rouge": [
+    12,
+    14
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "volaille",
+   "viande-blanche",
+   "gibier",
+   "poisson",
+   "fruits-de-mer",
+   "charcuterie",
+   "fromage"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Volnay",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/220/volnay",
+  "garde": {
+   "rouge": [
+    3,
+    8
+   ]
+  },
+  "temp": {
+   "rouge": [
+    15,
+    16
+   ]
+  },
+  "foods": [
+   "volaille"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Meursault",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/224/meursault",
+  "garde": {
+   "blanc": [
+    8,
+    15
+   ],
+   "rouge": [
+    5,
+    10
+   ]
+  },
+  "temp": {
+   "blanc": [
+    12,
+    14
+   ],
+   "rouge": [
+    15,
+    15
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "grillades",
+   "poisson",
+   "fruits-de-mer",
+   "foie-gras",
+   "fromage",
+   "dessert"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Puligny-montrachet",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/226/puligny-montrachet",
+  "garde": {
+   "blanc": [
+    5,
+    15
+   ],
+   "rouge": [
+    4,
+    12
+   ]
+  },
+  "temp": {
+   "blanc": [
+    12,
+    14
+   ],
+   "rouge": [
+    14,
+    16
+   ]
+  },
+  "foods": [
+   "porc",
+   "volaille",
+   "grillades",
+   "poisson",
+   "charcuterie",
+   "champignons",
+   "fromage",
+   "dessert"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Mercurey",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/241/mercurey",
+  "garde": {
+   "rouge": [
+    3,
+    6
+   ],
+   "blanc": [
+    3,
+    6
+   ]
+  },
+  "temp": {
+   "blanc": [
+    12,
+    14
+   ],
+   "rouge": [
+    15,
+    15
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "viande-blanche",
+   "plats-mijotes",
+   "fruits-de-mer",
+   "fromage"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Pouilly-fuissé",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/248/pouilly-fuisse",
+  "garde": {
+   "blanc": [
+    5,
+    10
+   ]
+  },
+  "temp": {
+   "blanc": [
+    12,
+    14
+   ]
+  },
+  "foods": [],
+  "note": ""
+ },
+ {
+  "name": "Champagne",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/253/champagne",
+  "garde": {
+   "effervescent": "jeune"
+  },
+  "temp": {
+   "blanc": [
+    8,
+    8
+   ],
+   "rosé": [
+    8,
+    8
+   ]
+  },
+  "foods": [
+   "viande-blanche",
+   "poisson",
+   "foie-gras",
+   "aperitif"
+  ],
+  "note": "Repère pour un brut sans année. Les millésimés et cuvées spéciales se gardent plus longtemps : jusqu’à 10 ans et plus."
+ },
+ {
+  "name": "Vacqueyras",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/28/vacqueyras",
+  "garde": {
+   "rouge": [
+    3,
+    10
+   ],
+   "blanc": [
+    1,
+    2
+   ],
+   "rosé": [
+    1,
+    2
+   ]
+  },
+  "temp": {
+   "blanc": [
+    8,
+    10
+   ],
+   "rosé": [
+    8,
+    10
+   ],
+   "rouge": [
+    14,
+    16
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "agneau",
+   "grillades",
+   "poisson",
+   "charcuterie"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Côtes-de-provence",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/281/cotes-de-provence",
+  "garde": {
+   "rouge": [
+    5,
+    8
+   ],
+   "blanc": "jeune",
+   "rosé": "jeune"
+  },
+  "temp": {
+   "blanc": [
+    10,
+    12
+   ],
+   "rosé": [
+    10,
+    12
+   ],
+   "rouge": [
+    14,
+    14
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "agneau",
+   "gibier",
+   "plats-mijotes",
+   "grillades",
+   "poisson",
+   "charcuterie",
+   "fromage",
+   "dessert",
+   "aperitif"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Cassis",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/282/cassis",
+  "garde": {
+   "blanc": [
+    2,
+    10
+   ],
+   "rosé": "jeune",
+   "rouge": [
+    3,
+    5
+   ]
+  },
+  "temp": {
+   "blanc": [
+    8,
+    10
+   ],
+   "rosé": [
+    8,
+    10
+   ],
+   "rouge": [
+    16,
+    18
+   ]
+  },
+  "foods": [
+   "viande-blanche",
+   "gibier",
+   "plats-mijotes",
+   "grillades",
+   "poisson",
+   "fromage",
+   "cuisine-epicee"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Saint-julien",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/30/saint-julien",
+  "garde": {
+   "rouge": [
+    10,
+    20
+   ]
+  },
+  "temp": {
+   "rouge": [
+    17,
+    18
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "volaille",
+   "viande-blanche",
+   "gibier",
+   "fromage"
+  ],
+  "note": "Certains crus ou grands millésimes : plus longtemps."
+ },
+ {
+  "name": "Côtes-du-rhône",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/323/cotes-du-rhone",
+  "garde": {
+   "rouge": [
+    2,
+    4
+   ],
+   "rosé": "jeune",
+   "blanc": [
+    1,
+    3
+   ]
+  },
+  "temp": {
+   "blanc": [
+    10,
+    12
+   ],
+   "rosé": [
+    10,
+    12
+   ],
+   "rouge": [
+    14,
+    16
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "agneau",
+   "grillades",
+   "poisson",
+   "charcuterie",
+   "fromage",
+   "dessert"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Côte-rôtie",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/325/cote-rotie",
+  "garde": {
+   "rouge": [
+    5,
+    20
+   ]
+  },
+  "temp": {
+   "rouge": [
+    16,
+    18
+   ]
+  },
+  "foods": [
+   "agneau",
+   "volaille",
+   "gibier",
+   "charcuterie",
+   "fromage",
+   "cuisine-epicee"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Condrieu",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/326/condrieu",
+  "garde": {
+   "blanc": [
+    1,
+    5
+   ]
+  },
+  "temp": {
+   "blanc": [
+    12,
+    14
+   ]
+  },
+  "foods": [
+   "poisson",
+   "dessert"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Saint-joseph",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/328/saint-joseph",
+  "garde": {
+   "rouge": [
+    3,
+    10
+   ],
+   "blanc": [
+    3,
+    10
+   ]
+  },
+  "temp": {
+   "blanc": [
+    12,
+    14
+   ],
+   "rouge": [
+    16,
+    18
+   ]
+  },
+  "foods": [
+   "viande-blanche",
+   "gibier",
+   "plats-mijotes",
+   "grillades",
+   "poisson"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Crozes-hermitage",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/329/crozes-hermitage",
+  "garde": {
+   "rouge": [
+    2,
+    5
+   ],
+   "blanc": [
+    2,
+    5
+   ]
+  },
+  "temp": {
+   "blanc": [
+    12,
+    14
+   ],
+   "rouge": [
+    16,
+    18
+   ]
+  },
+  "foods": [
+   "poisson",
+   "charcuterie"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Hermitage",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/330/hermitage",
+  "garde": {
+   "rouge": [
+    5,
+    20
+   ],
+   "blanc": [
+    3,
+    5
+   ]
+  },
+  "temp": {
+   "blanc": [
+    12,
+    14
+   ],
+   "rouge": [
+    16,
+    18
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "volaille",
+   "plats-mijotes",
+   "poisson"
+  ],
+  "note": "Grands millésimes : plus longtemps."
+ },
+ {
+  "name": "Cornas",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/331/cornas",
+  "garde": {
+   "rouge": [
+    5,
+    20
+   ]
+  },
+  "temp": {
+   "rouge": [
+    16,
+    18
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "gibier",
+   "plats-mijotes",
+   "fromage"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Gigondas",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/333/gigondas",
+  "garde": {
+   "rouge": [
+    8,
+    10
+   ],
+   "rosé": [
+    1,
+    3
+   ]
+  },
+  "temp": {
+   "rosé": [
+    10,
+    10
+   ],
+   "rouge": [
+    15,
+    16
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "volaille",
+   "gibier",
+   "plats-mijotes",
+   "grillades",
+   "charcuterie"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Châteauneuf-du-pape",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/334/chateauneuf-du-pape",
+  "garde": {
+   "rouge": [
+    5,
+    20
+   ],
+   "blanc": [
+    1,
+    10
+   ]
+  },
+  "temp": {
+   "blanc": [
+    10,
+    12
+   ],
+   "rouge": [
+    16,
+    18
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "viande-blanche",
+   "gibier",
+   "plats-mijotes",
+   "grillades",
+   "poisson",
+   "fruits-de-mer",
+   "champignons"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Tavel",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/336/tavel",
+  "garde": {
+   "rosé": [
+    2,
+    3
+   ]
+  },
+  "temp": {
+   "rosé": [
+    10,
+    10
+   ]
+  },
+  "foods": [
+   "porc",
+   "grillades",
+   "charcuterie",
+   "aperitif"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Muscadet-sèvre-et-maine",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/462/muscadet-sevre-et-maine",
+  "garde": {
+   "blanc": [
+    2,
+    5
+   ]
+  },
+  "temp": {
+   "blanc": [
+    8,
+    11
+   ]
+  },
+  "foods": [
+   "volaille",
+   "plats-mijotes",
+   "grillades",
+   "poisson",
+   "fruits-de-mer",
+   "fromage"
+  ],
+  "note": "Certains crus ou grands millésimes : plus longtemps."
+ },
+ {
+  "name": "Saumur-champigny",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/483/saumur-champigny",
+  "garde": {
+   "rouge": [
+    0,
+    10
+   ]
+  },
+  "temp": {
+   "rouge": [
+    12,
+    14
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "agneau",
+   "plats-mijotes",
+   "grillades",
+   "poisson",
+   "charcuterie",
+   "fromage",
+   "dessert"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Bourgueil",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/490/bourgueil",
+  "garde": {
+   "rouge": [
+    5,
+    10
+   ]
+  },
+  "temp": {
+   "rosé": [
+    8,
+    10
+   ],
+   "rouge": [
+    14,
+    16
+   ]
+  },
+  "foods": [
+   "viande-blanche",
+   "charcuterie",
+   "fromage",
+   "dessert"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Chinon",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/491/chinon",
+  "garde": {
+   "rouge": [
+    5,
+    10
+   ],
+   "rosé": "jeune",
+   "blanc": [
+    0,
+    5
+   ]
+  },
+  "temp": {
+   "blanc": [
+    12,
+    12
+   ],
+   "rosé": [
+    12,
+    12
+   ],
+   "rouge": [
+    14,
+    16
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "viande-blanche",
+   "gibier",
+   "poisson",
+   "charcuterie",
+   "fromage"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Vouvray",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/496/vouvray",
+  "garde": {
+   "blanc": [
+    0,
+    5
+   ],
+   "moelleux": [
+    10,
+    null
+   ],
+   "effervescent": "jeune"
+  },
+  "temp": {
+   "blanc": [
+    10,
+    11
+   ]
+  },
+  "foods": [],
+  "note": ""
+ },
+ {
+  "name": "Saint-émilion grand cru",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/50/saint-emilion-grand-cru",
+  "garde": {
+   "rouge": [
+    5,
+    20
+   ]
+  },
+  "temp": {
+   "rouge": [
+    16,
+    18
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "volaille",
+   "gibier"
+  ],
+  "note": "Certains crus ou grands millésimes : plus longtemps."
+ },
+ {
+  "name": "Pouilly-fumé",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/509/pouilly-fume",
+  "garde": {
+   "blanc": [
+    1,
+    5
+   ]
+  },
+  "temp": {
+   "blanc": [
+    12,
+    12
+   ]
+  },
+  "foods": [
+   "volaille",
+   "poisson",
+   "fruits-de-mer",
+   "fromage"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Sancerre",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/513/sancerre",
+  "garde": {
+   "rouge": [
+    1,
+    5
+   ],
+   "blanc": [
+    1,
+    5
+   ],
+   "rosé": [
+    1,
+    5
+   ]
+  },
+  "temp": {
+   "blanc": [
+    12,
+    12
+   ],
+   "rosé": [
+    12,
+    12
+   ],
+   "rouge": [
+    14,
+    14
+   ]
+  },
+  "foods": [
+   "volaille",
+   "plats-mijotes",
+   "poisson",
+   "fruits-de-mer",
+   "charcuterie",
+   "fromage"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Margaux",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/55/margaux",
+  "garde": {
+   "rouge": [
+    10,
+    20
+   ]
+  },
+  "temp": {
+   "rouge": [
+    17,
+    18
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "volaille",
+   "viande-blanche",
+   "gibier",
+   "fromage"
+  ],
+  "note": "Certains crus ou grands millésimes : plus longtemps."
+ },
+ {
+  "name": "Alsace sylvaner",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/90/alsace-sylvaner",
+  "garde": {
+   "blanc": [
+    1,
+    3
+   ]
+  },
+  "temp": {
+   "blanc": [
+    8,
+    12
+   ]
+  },
+  "foods": [
+   "porc",
+   "fruits-de-mer",
+   "charcuterie",
+   "dessert"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Alsace riesling",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/93/alsace-riesling",
+  "garde": {
+   "blanc": [
+    2,
+    10
+   ]
+  },
+  "temp": {
+   "blanc": [
+    8,
+    10
+   ]
+  },
+  "foods": [
+   "volaille",
+   "gibier",
+   "plats-mijotes",
+   "poisson",
+   "fruits-de-mer",
+   "charcuterie",
+   "dessert"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Alsace gewurztraminer",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/95/alsace-gewurztraminer",
+  "garde": {
+   "blanc": [
+    2,
+    10
+   ]
+  },
+  "temp": {
+   "blanc": [
+    10,
+    12
+   ]
+  },
+  "foods": [
+   "foie-gras",
+   "fromage",
+   "dessert",
+   "aperitif"
+  ],
+  "note": ""
+ }
+]
