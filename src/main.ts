@@ -4,7 +4,7 @@ import { FOODS, STATUS, findGuide, guide, indexLwin, matchLwin, mixedColors, occ
 import { listModels, readLabel, shrink } from './scan';
 import { firebaseConfig } from './firebase-config';
 import { adopt } from './sync';
-import { dropShelved, emptyCellar, exportCellar, forgetAi, getFlag, moveAi, shelved, loadAi, loadCellar, loadLwin, lwinCount, parseBackup, parseLwin, saveAi, saveCellar, saveLwin, setFlag, shelveCellar } from './store';
+import { dropShelved, emptyCellar, exportCellar, forgetAi, getFlag, moveAi, shelved, loadAi, loadCellar, loadLwin, lwinCount, parseBackup, parseLwin, saveAi, saveCellar, saveLwin, setFlag, shelveCellar, unshelveWine } from './store';
 import type { Session, SyncState, User } from './cloud';
 import { COLORS, type Color, type Rack, type Wine } from './types';
 
@@ -169,7 +169,7 @@ function showWine(id: string) {
   on('#where', () => { highlight = w.id; view = 'cave'; list = false; render(); });
   on('#move', () => { w.slots = []; placing = w.id; view = 'cave'; list = false; void save(); render(); });
   on('#edit', () => edit(w, false));
-  on('#del', async () => { if (!confirm(`Supprimer ${title(w)} et ses ${w.qty} bouteille(s) ?`)) return; cellar.wines = cellar.wines.filter(y => y !== w); await save(); render(); });
+  on('#del', async () => { if (!confirm(`Supprimer ${title(w)} et ses ${w.qty} bouteille(s) ?`)) return; cellar.wines = cellar.wines.filter(y => y !== w); await save(); if (user) await unshelveWine(user.uid, w.id); render(); });
 }
 
 function reglages() {
@@ -239,9 +239,10 @@ function bindAccount() {
   });
 }
 
+const clearLocal = async (uid: string) => { await forgetAi(uid); await dropShelved(uid); };
 /** Efface de l'appareil tout ce qui appartient au compte. */
 async function leave(uid: string, wiped: boolean) {
-  session?.stop(); cellar = emptyCellar(); await forgetAi(uid); await dropShelved();
+  session?.stop(); cellar = emptyCellar(); await clearLocal(uid);
   if (!wiped) alert('La copie de votre cave n’a pas encore pu être effacée de cet appareil. Fermez les autres onglets de Casier, puis rouvrez l’app : l’effacement se terminera tout seul.');
   location.reload();
 }
@@ -272,14 +273,13 @@ function welcome(mode: 'creer' | 'entrer' = 'creer', email = '') {
 async function enter(u: User) {
   user = u; cellar = emptyCellar(); ai = await loadAi(u.uid); view = 'cave';
   app.innerHTML = '<main><header><h1>Chargement de votre cave…</h1><p>La première fois sur un appareil, une connexion à Internet est nécessaire.</p></header></main>';
-  cloud!.watch(u.uid, () => { session?.stop(); cellar = emptyCellar(); location.reload(); });
+  cloud!.watch(u.uid, async () => { session?.stop(); cellar = emptyCellar(); await forgetAi(u.uid); location.reload(); });
   session = cloud!.connect(u.uid, () => cellar, { ready: () => { render(); void offerLocal(u.uid); void settleTransfer(u.uid); }, change: () => { stale = true; refresh(); }, state: showSync, error: toast });
 }
 /** Supprime la copie mise de côté, une fois tous ses vins confirmés par le serveur. */
 async function settleTransfer(uid: string) {
-  const old = await shelved(); if (!old) return;
-  // Un vin supprimé depuis le transfert n'a plus à être attendu.
-  try { if (await cloud!.received(uid, old.wines.map(w => w.id).filter(i => cellar.wines.some(w => w.id === i)))) await dropShelved(); } catch { /* hors ligne : nouvel essai au prochain démarrage */ }
+  const old = await shelved(uid); if (!old) return;
+  try { if (await cloud!.received(uid, old.cellar.wines.map(w => w.id))) await dropShelved(uid); } catch { /* hors ligne : nouvel essai au prochain démarrage */ }
 }
 /** Une cave créée sans compte existe sur cet appareil : proposer de l'ajouter, une seule fois par compte. */
 async function offerLocal(uid: string) {
@@ -289,7 +289,7 @@ async function offerLocal(uid: string) {
   const d = sheet(`<h2>${local.wines.length ? 'Ajouter la cave de cet appareil ?' : 'Utiliser la clé Gemini de cet appareil ?'}</h2>${local.wines.length ? `<p>${n} bouteille${n > 1 ? 's' : ''} enregistrée${n > 1 ? 's' : ''} ici avant la création du compte. ${cellar.wines.length ? 'Elles arriveront dans « À ranger », car ce compte contient déjà des vins.' : 'Leurs emplacements seront conservés.'}</p>` : ''}${hasKey ? '<p>La clé Gemini saisie ici servira à ce compte, sur cet appareil seulement.</p>' : ''}<p class="fine">N’acceptez que si cet appareil est le vôtre.</p><div class="actions"><button class="primary" id="yes">Ajouter à mon compte</button><button id="no">Ne pas ajouter</button></div>`);
   $('#yes', d).onclick = async () => {
     if (hasKey) { await moveAi(uid); ai = await loadAi(uid); }
-    if (local.wines.length) { adopt(cellar, structuredClone(local)); await shelveCellar(local); await save(); void settleTransfer(uid); }
+    if (local.wines.length) { adopt(cellar, structuredClone(local)); await shelveCellar(uid, local); await save(); void settleTransfer(uid); }
     d.close(); render(); toast('C’est ajouté à votre compte.');
   };
   $('#no', d).onclick = async () => { await setFlag(flag, 'non'); d.close(); };
@@ -297,8 +297,10 @@ async function offerLocal(uid: string) {
 
 void navigator.storage?.persist?.();
 document.addEventListener('focusout', () => setTimeout(refresh));
-const begin = cloud ? await cloud.start() : null;
-if (begin && !begin.clean) toast('Une ancienne copie de cave reste à effacer. Fermez les autres onglets de Casier, puis rouvrez l’app.');
-if (begin?.user) await enter(begin.user);
+const begin = cloud ? await cloud.start(clearLocal) : null;
+if (begin?.user && !begin.clean) {
+  app.innerHTML = '<main class="welcome"><h1>Encore un onglet ouvert</h1><p>La cave du compte précédent n’est pas encore effacée de cet appareil. Fermez les autres onglets de Casier, puis réessayez.</p><button class="primary" id="again">Réessayer</button></main>';
+  $('#again').onclick = () => location.reload();
+} else if (begin?.user) await enter(begin.user);
 else if (cloud && !(await getFlag('sans-compte'))) welcome();
 else { cellar = await loadCellar(); render(); }

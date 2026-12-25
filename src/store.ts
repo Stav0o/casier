@@ -7,9 +7,16 @@ export const emptyCellar = (): Cellar => ({
 export const loadCellar = async () => (await get<Cellar>('cellar')) ?? emptyCellar();
 export const saveCellar = (c: Cellar) => set('cellar', c);
 /** Pendant un transfert, l'ancienne cave locale est gardée de côté jusqu'à ce que le serveur confirme l'avoir reçue. */
-export const shelveCellar = async (c: Cellar) => { await set('cellar-avant-compte', c); await del('cellar'); };
-export const shelved = () => get<Cellar>('cellar-avant-compte');
-export const dropShelved = () => del('cellar-avant-compte');
+export interface Shelf { uid: string; cellar: Cellar }
+const SHELF = 'cellar-avant-compte';
+export const shelveCellar = async (uid: string, c: Cellar) => { await set(SHELF, { uid, cellar: c } satisfies Shelf); await del('cellar'); };
+/** La copie n'est visible que pour le compte qui l'a transférée. */
+export const shelved = async (uid: string) => { const s = await get<Shelf>(SHELF); return s?.uid === uid ? s : null; };
+export const dropShelved = async (uid: string) => { if (await shelved(uid)) await del(SHELF); };
+/** Un vin supprimé par l'utilisateur n'a plus à être confirmé par le serveur. */
+export async function unshelveWine(uid: string, id: string) {
+  const s = await shelved(uid); if (s) { s.cellar.wines = s.cellar.wines.filter(w => w.id !== id); await set(SHELF, s); }
+}
 export const getFlag = (k: string) => get<string>(k);
 export const setFlag = (k: string, v: string) => set(k, v);
 /** La base est gardée en texte brut et lue seulement au premier besoin. */

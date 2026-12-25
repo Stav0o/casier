@@ -13,21 +13,25 @@ auth.languageCode = 'fr';
 if (emulator) { connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); connectFirestoreEmulator(db, '127.0.0.1', 8089); }
 
 export type { User };
+/** Contient l'identifiant du compte quitté tant que ses données ne sont pas toutes effacées de l'appareil. */
 const WIPE = 'casier-effacement';
 let leaving = false;
 /** Efface la copie locale de Firestore. Échoue tant qu'un autre onglet l'utilise : on réessaie, puis on le signale. */
-async function wipe(tries: number) {
+async function wipe(tries: number, cleanup: (uid: string) => Promise<void> = async () => {}) {
+  const uid = localStorage.getItem(WIPE); if (uid === null) localStorage.setItem(WIPE, '');
   for (let i = 0; i < tries; i++) {
-    try { await clearIndexedDbPersistence(db); localStorage.removeItem(WIPE); return true; } catch { await new Promise(r => setTimeout(r, 500)); }
+    try { await clearIndexedDbPersistence(db); if (uid) await cleanup(uid); localStorage.removeItem(WIPE); return true; } catch { await new Promise(r => setTimeout(r, 500)); }
   }
   return false;
 }
 /** Au démarrage, avant tout usage de Firestore : termine un effacement interrompu. Sans compte connecté, aucune cave ne doit rester. */
-export async function start(): Promise<{ user: User | null; clean: boolean }> {
+export async function start(cleanup: (uid: string) => Promise<void>): Promise<{ user: User | null; clean: boolean }> {
   await auth.authStateReady();
   const user = auth.currentUser;
-  return { user, clean: user && !localStorage.getItem(WIPE) ? true : await wipe(user ? 6 : 3) };
+  return { user, clean: user && localStorage.getItem(WIPE) === null ? true : await wipe(4, cleanup) };
 }
+/** Jamais de nouvelle connexion par-dessus la copie locale d'un autre compte. */
+async function mustBeClean() { if (localStorage.getItem(WIPE) !== null && !(await wipe(4))) throw { code: 'casier/pas-efface' }; }
 /** Prévient si le compte change ailleurs, par exemple une déconnexion dans un autre onglet. */
 export const watch = (uid: string, gone: () => void) => onAuthStateChanged(auth, u => { if (!leaving && u?.uid !== uid) gone(); });
 
@@ -39,13 +43,14 @@ const MESSAGES: Record<string, string> = {
   'auth/invalid-credential': 'E-mail ou mot de passe incorrect.', 'auth/wrong-password': 'E-mail ou mot de passe incorrect.', 'auth/user-not-found': 'E-mail ou mot de passe incorrect.',
   'auth/too-many-requests': 'Trop d’essais. Patientez quelques minutes, puis réessayez.',
   'auth/network-request-failed': 'Pas de connexion à Internet. Réessayez une fois en ligne.',
+  'casier/pas-efface': 'La cave du compte précédent n’est pas encore effacée. Fermez les autres onglets de Casier, puis réessayez.',
   'auth/user-disabled': 'Ce compte est désactivé.',
 };
 export const explain = (e: unknown) => MESSAGES[(e as { code?: string })?.code ?? ''] ?? 'L’opération a échoué. Réessayez dans un instant.';
 
-export const signIn = async (email: string, password: string) => (await signInWithEmailAndPassword(auth, email, password)).user;
+export async function signIn(email: string, password: string) { await mustBeClean(); return (await signInWithEmailAndPassword(auth, email, password)).user; }
 export async function signUp(email: string, password: string) {
-  const { user } = await createUserWithEmailAndPassword(auth, email, password);
+  await mustBeClean(); const { user } = await createUserWithEmailAndPassword(auth, email, password);
   void sendEmailVerification(user).catch(() => {}); return user;
 }
 export const resetPassword = (email: string) => sendPasswordResetEmail(auth, email);
@@ -92,7 +97,7 @@ export async function received(uid: string, ids: string[]) {
 }
 /** Déconnexion : la copie locale de la cave est effacée. Renvoie faux si elle n'a pas pu l'être tout de suite. */
 export async function logOut() {
-  leaving = true; localStorage.setItem(WIPE, '1');
+  leaving = true; localStorage.setItem(WIPE, auth.currentUser?.uid ?? '');
   try { await signOut(auth); } catch (e) { leaving = false; localStorage.removeItem(WIPE); throw e; }
   return forget();
 }
@@ -102,7 +107,7 @@ export async function removeAccount(password: string) {
   for (const c of ['wines', 'opened']) refs.push(...(await getDocsFromServer(collection(home, c))).docs.map(d => d.ref));
   refs.push(home);
   for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
-  leaving = true; localStorage.setItem(WIPE, '1');
+  leaving = true; localStorage.setItem(WIPE, u.uid);
   try { await deleteUser(u); } catch (e) { leaving = false; localStorage.removeItem(WIPE); throw e; }
   return forget();
 }
