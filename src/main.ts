@@ -175,7 +175,7 @@ function showWine(id: string) {
 function reglages() {
   $('main').innerHTML = `<header><h1>Réglages</h1></header>${accountSection()}
     <section><h2>Casiers</h2>${cellar.racks.map(r => `<button class="row" data-rack="${h(r.id)}"><span><b>${h(r.name)}</b><small>${r.cols} colonnes, ${r.rows} rangées, ${r.depth} en profondeur</small></span></button>`).join('')}<button id="addrack">Ajouter un casier</button></section>
-    <section><h2>Scan par IA</h2><label>Clé Gemini<input id="key" type="password" autocomplete="off" value="${h(ai.key)}"></label><label>Modèle<input id="model" list="models" value="${h(ai.model)}"><datalist id="models"></datalist></label><button id="test">Enregistrer et tester</button><p class="fine">${user ? 'La clé est enregistrée dans votre compte et vous suit sur tous vos appareils. Elle n’est jamais incluse dans la copie de secours.' : 'La clé reste sur cet appareil et n’est jamais incluse dans la sauvegarde.'} <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Créer une clé gratuite</a></p></section>
+    <section><h2>Scan par IA</h2><label>Clé Gemini<input id="key" type="password" autocomplete="off" value="${h(ai.key)}"></label><label>Modèle<input id="model" list="models" value="${h(ai.model)}"><datalist id="models"></datalist></label><button id="test">Enregistrer et tester</button><p class="fine">${user ? 'En l’enregistrant ici, vous l’ajoutez à votre compte : elle vous suit sur tous vos appareils. Elle n’est jamais incluse dans la copie de secours.' : 'La clé reste sur cet appareil et n’est jamais incluse dans la sauvegarde.'} <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Créer une clé gratuite</a></p></section>
     <section><h2>${user ? 'Copie de secours' : 'Sauvegarde'}</h2><p>${user ? 'Facultatif : votre cave est déjà enregistrée dans votre compte.' : `${cellar.lastBackup ? `Dernière sauvegarde : ${h(cellar.lastBackup)}.` : 'Aucune sauvegarde pour l’instant.'} Le téléphone peut effacer les données locales, alors gardez une copie dans vos fichiers.`}</p><button id="export">${user ? 'Télécharger une copie' : 'Sauvegarder ma cave'}</button><label class="alt">Restaurer une sauvegarde<input id="import" type="file" accept=".json,application/json"></label></section>
     <section><h2>Base LWIN</h2><p>${lwinTotal ? `${lwinTotal.toLocaleString('fr')} vins chargés.` : 'Pas encore chargée. Le scan fonctionne sans elle, mais l’identité du vin n’est pas recoupée.'}</p><button id="getlw">${lwinTotal ? 'Recharger LWIN' : 'Charger LWIN'}</button><label class="alt">Utiliser mon propre fichier lwin.json<input id="lw" type="file" accept=".json,application/json"></label><p class="fine">LWIN, par Liv-ex, licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Modifié : colonnes réduites, spiritueux, coffrets et fiches supprimées retirés. Environ 5 Mo à télécharger, de préférence en Wi-Fi.</p></section>
     ${cellar.opened.length ? `<section><h2>Bouteilles ouvertes</h2>${cellar.opened.slice(0, 50).map(o => `<p>${h(o.date)} : ${h(o.title)}</p>`).join('')}</section>` : ''}`;
@@ -280,11 +280,21 @@ async function enter(u: User) {
   user = u; cellar = emptyCellar(); ai = await loadAi(u.uid); view = 'cave';
   app.innerHTML = '<main><header><h1>Chargement de votre cave…</h1><p>La première fois sur un appareil, une connexion à Internet est nécessaire.</p></header></main>';
   cloud!.watch(u.uid, async () => { session?.stop(); cellar = emptyCellar(); await clearLocal(u.uid); location.reload(); });
-  session = cloud!.connect(u.uid, () => cellar, { ready: () => { render(); void offerLocal(u.uid); void settleTransfer(u.uid); }, ai: a => void receiveAi(u.uid, a), change: () => { stale = true; refresh(); }, state: showSync, error: toast });
+  session = cloud!.connect(u.uid, () => cellar, { ready: () => { render(); void offerLocal(u.uid).then(() => offerKey(u.uid)); void settleTransfer(u.uid); }, ai: a => void receiveAi(u.uid, a), change: () => { stale = true; refresh(); }, state: showSync, error: toast });
 }
-/** La clé du compte prime. Un compte qui n'en a jamais eu reçoit celle que cet appareil gardait pour lui. */
+/** Une clé saisie quand elle restait sur l'appareil ne part dans le compte qu'avec l'accord de l'utilisateur. */
+let keyUnsent = false;
+async function offerKey(uid: string) {
+  const flag = `cle-${uid}`; if (!keyUnsent || !ai.key || document.querySelector('dialog') || (await getFlag(flag))) return;
+  keyUnsent = false;
+  const d = sheet('<h2>Ajouter votre clé Gemini à votre compte ?</h2><p>Elle est pour l’instant sur cet appareil seulement. Dans votre compte, elle vous suivra sur tous vos appareils.</p><p class="fine">Elle sera enregistrée chez Google Firebase. Les autres utilisateurs n’y ont pas accès, mais la personne qui gère Casier peut techniquement la consulter.</p><div class="actions"><button class="primary" id="yes">Ajouter à mon compte</button><button id="no">Garder sur cet appareil</button></div>');
+  $('#yes', d).onclick = () => { session?.saveAi(ai); d.close(); toast('Clé ajoutée à votre compte.'); };
+  $('#no', d).onclick = async () => { await setFlag(flag, 'non'); d.close(); };
+}
+/** La clé du compte prime. */
 async function receiveAi(uid: string, a: AiSettings | null) {
-  if (!a) { if (ai.key) session!.saveAi(ai); return; }
+  if (!a) { keyUnsent = true; if (session!.state() !== 'chargement') void offerKey(uid); return; }
+  keyUnsent = false;
   if (a.key === ai.key && a.model === ai.model) return;
   ai = a; await saveAi(a, uid); if (session!.state() !== 'chargement') { stale = true; refresh(); }
 }
