@@ -13,7 +13,23 @@ auth.languageCode = 'fr';
 if (emulator) { connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); connectFirestoreEmulator(db, '127.0.0.1', 8089); }
 
 export type { User };
-export const currentUser = () => new Promise<User | null>(r => { const off = onAuthStateChanged(auth, u => { off(); r(u); }); });
+const WIPE = 'casier-effacement';
+let leaving = false;
+/** Efface la copie locale de Firestore. Échoue tant qu'un autre onglet l'utilise : on réessaie, puis on le signale. */
+async function wipe(tries: number) {
+  for (let i = 0; i < tries; i++) {
+    try { await clearIndexedDbPersistence(db); localStorage.removeItem(WIPE); return true; } catch { await new Promise(r => setTimeout(r, 500)); }
+  }
+  return false;
+}
+/** Au démarrage, avant tout usage de Firestore : termine un effacement interrompu. Sans compte connecté, aucune cave ne doit rester. */
+export async function start(): Promise<{ user: User | null; clean: boolean }> {
+  await auth.authStateReady();
+  const user = auth.currentUser;
+  return { user, clean: user && !localStorage.getItem(WIPE) ? true : await wipe(user ? 6 : 3) };
+}
+/** Prévient si le compte change ailleurs, par exemple une déconnexion dans un autre onglet. */
+export const watch = (uid: string, gone: () => void) => onAuthStateChanged(auth, u => { if (!leaving && u?.uid !== uid) gone(); });
 
 const MESSAGES: Record<string, string> = {
   'auth/email-already-in-use': 'Un compte existe déjà avec cet e-mail. Connectez-vous.',
@@ -67,15 +83,26 @@ export function connect(uid: string, cellar: () => Cellar, on: { ready(): void; 
   return { save, stop: () => offs.forEach(f => f()), state: () => (!isReady ? 'chargement' : all().some(m => m.pending) ? 'attente' : all().some(m => m.cache) ? 'hors-ligne' : 'ok') };
 }
 
-const forget = async () => { await terminate(db); await clearIndexedDbPersistence(db).catch(() => {}); await deleteApp(fb).catch(() => {}); };
+const forget = async () => { await terminate(db); const ok = await wipe(8); await deleteApp(fb).catch(() => {}); return ok; };
 export const allSent = () => Promise.race([waitForPendingWrites(db).then(() => true), new Promise<boolean>(r => setTimeout(() => r(false), 4000))]);
-/** Déconnexion : la copie locale de la cave est effacée de l'appareil. */
-export async function logOut() { await signOut(auth); await forget(); }
+/** Vrai seulement si le serveur possède bien tous ces vins. */
+export async function received(uid: string, ids: string[]) {
+  await waitForPendingWrites(db); const have = new Set((await getDocsFromServer(collection(db, 'users', uid, 'wines'))).docs.map(d => d.id));
+  return ids.every(i => have.has(i));
+}
+/** Déconnexion : la copie locale de la cave est effacée. Renvoie faux si elle n'a pas pu l'être tout de suite. */
+export async function logOut() {
+  leaving = true; localStorage.setItem(WIPE, '1');
+  try { await signOut(auth); } catch (e) { leaving = false; localStorage.removeItem(WIPE); throw e; }
+  return forget();
+}
 export async function removeAccount(password: string) {
   const u = auth.currentUser!; await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email!, password));
   const home = doc(db, 'users', u.uid), refs = [];
   for (const c of ['wines', 'opened']) refs.push(...(await getDocsFromServer(collection(home, c))).docs.map(d => d.ref));
   refs.push(home);
   for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
-  await deleteUser(u); await forget();
+  leaving = true; localStorage.setItem(WIPE, '1');
+  try { await deleteUser(u); } catch (e) { leaving = false; localStorage.removeItem(WIPE); throw e; }
+  return forget();
 }

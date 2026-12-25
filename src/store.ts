@@ -6,8 +6,10 @@ export const emptyCellar = (): Cellar => ({
 });
 export const loadCellar = async () => (await get<Cellar>('cellar')) ?? emptyCellar();
 export const saveCellar = (c: Cellar) => set('cellar', c);
-/** Après transfert vers un compte, l'ancienne cave locale est mise de côté, pas supprimée. */
+/** Pendant un transfert, l'ancienne cave locale est gardée de côté jusqu'à ce que le serveur confirme l'avoir reçue. */
 export const shelveCellar = async (c: Cellar) => { await set('cellar-avant-compte', c); await del('cellar'); };
+export const shelved = () => get<Cellar>('cellar-avant-compte');
+export const dropShelved = () => del('cellar-avant-compte');
 export const getFlag = (k: string) => get<string>(k);
 export const setFlag = (k: string, v: string) => set(k, v);
 /** La base est gardée en texte brut et lue seulement au premier besoin. */
@@ -16,12 +18,9 @@ export const lwinCount = async () => (await get<number>('lwin-count')) ?? 0;
 export const saveLwin = async (text: string, count: number) => { await set('lwin-text', text); await set('lwin-count', count); };
 export interface AiSettings { key: string; model: string }
 const aiKey = (uid: string) => (uid ? `ai-${uid}` : 'ai');
-/** Une clé IA par compte et par appareil. La clé saisie avant la création du compte suit le premier compte. */
-export async function loadAi(uid = ''): Promise<AiSettings> {
-  let a = await get<AiSettings>(aiKey(uid));
-  if (!a && uid) { a = await get<AiSettings>('ai'); if (a) { await set(aiKey(uid), a); await del('ai'); } }
-  return a ?? { key: '', model: 'gemini-3.5-flash-lite' };
-}
+/** Une clé IA par compte et par appareil. Une clé saisie sans compte n'est donnée à un compte qu'avec l'accord de l'utilisateur. */
+export const loadAi = async (uid = ''): Promise<AiSettings> => (await get<AiSettings>(aiKey(uid))) ?? { key: '', model: 'gemini-3.5-flash-lite' };
+export async function moveAi(uid: string) { await set(aiKey(uid), await loadAi()); await del('ai'); }
 export const saveAi = (a: AiSettings, uid = '') => set(aiKey(uid), a);
 export const forgetAi = (uid: string) => del(aiKey(uid));
 
