@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FOODS, findGuide, guide, indexLwin, matchLwin, openBottle, resizeRack, windowFor, windowText } from '../src/logic';
+import { lwinDetail } from '../src/lwin-fr';
 import { emptyCellar, exportCellar, parseBackup } from '../src/store';
 import { parseLabel, readLabel } from '../src/scan';
 import { adopt, diff, nothingKnown, receive, remember } from '../src/sync';
@@ -89,4 +90,17 @@ describe('synchronisation', () => {
     const plein = emptyCellar(); plein.wines = [wine({ id: 'x', slots: ['a:0:0:0'] })]; adopt(plein, structuredClone(local));
     expect(plein.wines.map(w => w.slots.length)).toEqual([1, 0]); expect(plein.opened).toHaveLength(1);
   });
+});
+describe('LWIN en français', () => {
+  it.each([
+    ['Burgundy, Gevrey-Chambertin', 'Red', 'Bourgogne, Gevrey-Chambertin · Rouge'],
+    ['Burgundy, Bourgogne', 'White', 'Bourgogne · Blanc'],
+    ['Rhone, Cotes du Rhone', 'Rose', 'Rhône, Côtes du Rhône · Rosé'],
+    ['Burgundy, Savigny-les-Beaune', '', 'Bourgogne, Savigny-lès-Beaune'],
+    ['Central Valley, Maipo Valley', 'Red', 'Vallée centrale, Vallée du Maipo · Rouge'],
+    ['California, Napa Valley', 'Red', 'Californie, Napa Valley · Rouge'],
+    ['Rhone, Cote Rotie', 'Red', 'Rhône, Côte Rôtie · Rouge'],
+    ['Rioja', 'Red', 'Rioja · Rouge'],
+    ['', '', ''],
+  ])('%s %s', (region, color, out) => expect(lwinDetail({ region, color })).toBe(out));
 });

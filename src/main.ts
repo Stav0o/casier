@@ -4,6 +4,7 @@ import { FOODS, STATUS, findGuide, guide, indexLwin, matchLwin, mixedColors, occ
 import { listModels, readLabel, shrink } from './scan';
 import { firebaseConfig } from './firebase-config';
 import { adopt } from './sync';
+import { lwinDetail } from './lwin-fr';
 import { dropShelved, emptyCellar, exportCellar, forgetAi, getFlag, moveAi, shelved, loadAi, loadCellar, loadLwin, lwinCount, parseBackup, parseLwin, saveAi, saveCellar, saveLwin, setFlag, shelveCellar, unshelveWine, type AiSettings } from './store';
 import type { Session, SyncState, User } from './cloud';
 import { COLORS, type Color, type Rack, type Wine } from './types';
@@ -140,7 +141,7 @@ function edit(w: Wine, isNew: boolean) {
     const base = await lwinIndex(); if (!d.isConnected) return;
     const r = matchLwin(base, { producer: val('producer'), cuvee: val('cuvee'), appellation: val('appellation') });
     if (code && !r.some(x => x.id === code)) code = '';
-    box.innerHTML = r.length ? `<fieldset><legend>Trouvé dans LWIN</legend>${r.map(x => `<label class="pick"><input type="radio" name="lw" value="${h(x.id)}" ${x.id === code ? 'checked' : ''}>${h(x.name)} <small>${h([x.region, x.color].filter(Boolean).join(' · '))}</small></label>`).join('')}</fieldset>` : '<p class="fine">Non trouvé dans LWIN. Vous pouvez l’enregistrer quand même.</p>';
+    box.innerHTML = r.length ? `<fieldset><legend>Trouvé dans LWIN</legend>${r.map(x => `<label class="pick"><input type="radio" name="lw" value="${h(x.id)}" ${x.id === code ? 'checked' : ''}>${h(x.name)} <small>${h(lwinDetail(x))}</small></label>`).join('')}</fieldset>` : '<p class="fine">Non trouvé dans LWIN. Vous pouvez l’enregistrer quand même.</p>';
     box.querySelectorAll<HTMLInputElement>('[name=lw]').forEach(i => (i.onchange = () => { code = i.value; }));
   };
   void look(); for (const k of ['producer', 'cuvee', 'appellation']) (form.elements.namedItem(k) as HTMLInputElement).onchange = look;
