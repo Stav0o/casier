@@ -30,7 +30,7 @@ function sheet(html: string, cls = '') {
 const dot = (c: Color | null) => `<i class="dot" style="background:${CAPSULE[c ?? 'inconnue']}"></i>`;
 function row(w: Wine) {
   const x = windowFor(w, year);
-  return `<button class="row" data-wine="${h(w.id)}">${dot(w.color)}<span><b>${h(title(w))}</b><small>${h([w.appellation, w.vintage].filter(Boolean).join(' · '))}</small></span><span class="when ${x.status}">${windowText(x)}<small>${w.qty} bout.</small></span></button>`;
+  return `<button class="row" data-wine="${h(w.id)}">${dot(w.color)}<span><b>${h(title(w))}</b><small>${h([w.appellation, w.vintage].filter(Boolean).join(' · '))}</small></span><span class="when ${x.status}">${h(windowText(x))}<small>${w.qty} bout.</small></span></button>`;
 }
 const bindRows = () => document.querySelectorAll<HTMLElement>('[data-wine]').forEach(b => (b.onclick = () => showWine(b.dataset.wine!)));
 
@@ -142,7 +142,7 @@ function showWine(id: string) {
   const src = g ? `<a href="${h(g.url)}" target="_blank" rel="noopener noreferrer">Source : Hachette Vins, ${h(g.name)}</a>` : '';
   const why = x.source === 'vous' ? 'Saisi par vous.' : x.source === 'guide' ? `Repère d’appellation. ${h(g!.note)} ${src}` : !g ? 'Cette appellation n’est pas dans le guide. Vous pouvez saisir vos propres dates.' : !w.color ? 'Précisez le type de vin pour obtenir un repère.' : !w.vintage && g.garde[w.color] ? 'Précisez le millésime pour obtenir un repère.' : `La source ne donne pas de garde pour ce type de vin. ${src}`;
   const d = sheet(`${w.photo ? `<img class="photo" src="${h(w.photo)}" alt="Étiquette">` : ''}<h2>${h(title(w))}</h2><p>${dot(w.color)} ${h([w.appellation, w.vintage, w.color].filter(Boolean).join(' · '))}</p>
-    <section class="open ${x.status}"><h3>${STATUS[x.status]}</h3><p class="years">${windowText(x)}</p><p class="fine">${why}</p></section>
+    <section class="open ${x.status}"><h3>${STATUS[x.status]}</h3><p class="years">${h(windowText(x))}</p><p class="fine">${why}</p></section>
     <section><h3>Avec quoi</h3>${g?.foods.length ? `<p>${g.foods.map(f => FOODS[f]).join(', ')}.</p><p class="fine">${mixedColors(g) ? 'Accords de l’appellation, toutes couleurs confondues. ' : ''}${src}</p>` : '<p>Non renseigné</p>'}${t ? `<p>Servir ${t[0] === t[1] ? `à ${t[0]}` : `entre ${t[0]} et ${t[1]}`} °C.</p>` : ''}</section>
     <section><h3>Bouteilles</h3><p>${w.qty} en cave, ${w.slots.length} rangée${w.slots.length > 1 ? 's' : ''}.${w.price ? ` Payé ${h(w.price)} €.` : ''}</p>${w.notes ? `<p>${h(w.notes)}</p>` : ''}<p class="fine">${w.origin === 'scan' ? 'Lu sur l’étiquette et confirmé par vous.' : 'Saisi par vous.'} ${w.lwin ? `LWIN ${h(w.lwin)}.` : ''}</p></section>
     <div class="actions">${w.qty ? '<button class="primary" id="open">J’ai ouvert cette bouteille</button>' : ''}${w.slots.length ? '<button id="where">Voir dans la cave</button><button id="move">Déplacer</button>' : ''}<button id="edit">Modifier</button><button id="del" class="danger">Supprimer</button></div>`);

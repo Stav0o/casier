@@ -32,6 +32,13 @@ describe('cave', () => {
   it('réduire un casier ne perd pas la bouteille', () => { const c = emptyCellar(); c.wines = [wine({ slots: ['a:5:4:0', 'a:0:0:0'] })]; resizeRack(c, { id: 'a', name: 'A', cols: 3, rows: 3, depth: 1 }); expect([c.wines[0]!.qty, c.wines[0]!.slots]).toEqual([2, ['a:0:0:0']]); });
   it('sauvegarde et restaure', () => { const c = emptyCellar(); c.wines = [wine()]; expect(parseBackup(exportCellar(c))).toEqual(c); expect(() => parseBackup('{"a":1}')).toThrow(); expect(() => parseBackup('x')).toThrow(); });
 });
+describe('sauvegarde piégée', () => {
+  it('refuse les champs du mauvais type', () => {
+    for (const bad of [{ from: '<img src=x>' }, { to: '2030' }, { vintage: '<b>' }, { color: 'x' }, { slots: [1] }, { photo: 'https://x.test/a' }]) {
+      const c = emptyCellar(); c.wines = [{ ...wine(), ...bad } as unknown as Wine]; expect(() => parseBackup(exportCellar(c))).toThrow();
+    }
+  });
+});
 describe('scan', () => {
   it('nettoie la réponse', () => { const l = parseLabel('{"producer":"X","cuvee":"","appellation":"Chablis","vintage":0,"color":"inconnue"}'); expect([l.vintage, l.color]).toEqual([null, null]); expect(parseLabel('{"producer":"X","vintage":2090}', 2026).vintage).toBeNull(); expect(() => parseLabel('oops')).toThrow(); expect(() => parseLabel('{}')).toThrow(); });
   it('envoie la clé en en-tête, jamais dans l’URL', async () => {

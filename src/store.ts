@@ -1,5 +1,5 @@
 import { get, set } from 'idb-keyval';
-import type { Cellar, LwinRow } from './types';
+import { COLORS, type Cellar, type Color, type LwinRow } from './types';
 
 export const emptyCellar = (): Cellar => ({
   version: 1, racks: [{ id: 'a', name: 'Casier A', cols: 6, rows: 5, depth: 1 }], wines: [], opened: [], lastBackup: '',
@@ -15,13 +15,19 @@ export const saveAi = (a: AiSettings) => set('ai', a);
 /** La clé IA est stockée à part et n'entre jamais dans la sauvegarde. */
 export const exportCellar = (c: Cellar) => JSON.stringify({ app: 'casier', ...c });
 const rec = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null;
+const yearOrNull = (x: unknown) => x === null || Number.isInteger(x);
+const TEXT = ['id', 'producer', 'cuvee', 'appellation', 'alcohol', 'format', 'notes', 'price', 'photo', 'lwin', 'addedAt'];
+const validWine = (w: unknown) => rec(w) && TEXT.every(k => typeof w[k] === 'string') && [w.vintage, w.from, w.to].every(yearOrNull)
+  && (w.color === null || COLORS.includes(w.color as Color)) && (w.origin === 'scan' || w.origin === 'manuel')
+  && Number.isInteger(w.qty) && (w.qty as number) >= 0 && Array.isArray(w.slots) && w.slots.every(s => typeof s === 'string')
+  && (w.photo === '' || (w.photo as string).startsWith('data:image/'));
 export function parseBackup(text: string): Cellar {
   let d: unknown;
   try { d = JSON.parse(text); } catch { throw new Error('Ce fichier n’est pas une sauvegarde lisible.'); }
   const ok = rec(d) && d.app === 'casier' && d.version === 1 && Array.isArray(d.racks) && Array.isArray(d.wines) && Array.isArray(d.opened)
     && d.racks.every(r => rec(r) && typeof r.id === 'string' && [r.cols, r.rows, r.depth].every(n => Number.isInteger(n) && (n as number) > 0 && (n as number) <= 30))
-    && d.wines.every(w => rec(w) && typeof w.id === 'string' && Number.isInteger(w.qty) && Array.isArray(w.slots) && typeof w.appellation === 'string'
-      && (w.photo === '' || (typeof w.photo === 'string' && w.photo.startsWith('data:image/'))));
+    && d.racks.every(r => typeof r.name === 'string') && typeof d.lastBackup === 'string' && d.wines.every(validWine)
+    && d.opened.every(o => rec(o) && ['wineId', 'title', 'date', 'note'].every(k => typeof o[k] === 'string'));
   if (!ok) throw new Error('Ce fichier ne vient pas de Casier ou il est abîmé.');
   const { app: _app, ...c } = d as unknown as Cellar & { app: string };
   return c;
