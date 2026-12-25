@@ -273,7 +273,7 @@ function welcome(mode: 'creer' | 'entrer' = 'creer', email = '') {
 async function enter(u: User) {
   user = u; cellar = emptyCellar(); ai = await loadAi(u.uid); view = 'cave';
   app.innerHTML = '<main><header><h1>Chargement de votre cave…</h1><p>La première fois sur un appareil, une connexion à Internet est nécessaire.</p></header></main>';
-  cloud!.watch(u.uid, async () => { session?.stop(); cellar = emptyCellar(); await forgetAi(u.uid); location.reload(); });
+  cloud!.watch(u.uid, async () => { session?.stop(); cellar = emptyCellar(); await clearLocal(u.uid); location.reload(); });
   session = cloud!.connect(u.uid, () => cellar, { ready: () => { render(); void offerLocal(u.uid); void settleTransfer(u.uid); }, change: () => { stale = true; refresh(); }, state: showSync, error: toast });
 }
 /** Supprime la copie mise de côté, une fois tous ses vins confirmés par le serveur. */

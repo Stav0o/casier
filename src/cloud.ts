@@ -15,25 +15,36 @@ if (emulator) { connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarn
 export type { User };
 /** Contient l'identifiant du compte quitté tant que ses données ne sont pas toutes effacées de l'appareil. */
 const WIPE = 'casier-effacement';
-let leaving = false;
+/** Compte à qui appartient la copie locale. Sert encore quand sa session a été révoquée. */
+const OWNER = 'casier-compte';
+let leaving = false, cleanup: (uid: string) => Promise<void> = async () => {};
 /** Efface la copie locale de Firestore. Échoue tant qu'un autre onglet l'utilise : on réessaie, puis on le signale. */
-async function wipe(tries: number, cleanup: (uid: string) => Promise<void> = async () => {}) {
-  const uid = localStorage.getItem(WIPE); if (uid === null) localStorage.setItem(WIPE, '');
+async function wipe(tries: number) {
+  const uid = localStorage.getItem(WIPE) || localStorage.getItem(OWNER) || ''; localStorage.setItem(WIPE, uid);
   for (let i = 0; i < tries; i++) {
-    try { await clearIndexedDbPersistence(db); if (uid) await cleanup(uid); localStorage.removeItem(WIPE); return true; } catch { await new Promise(r => setTimeout(r, 500)); }
+    try { await clearIndexedDbPersistence(db); if (uid) await cleanup(uid); localStorage.removeItem(OWNER); localStorage.removeItem(WIPE); return true; } catch { await new Promise(r => setTimeout(r, 500)); }
   }
   return false;
 }
-/** Au démarrage, avant tout usage de Firestore : termine un effacement interrompu. Sans compte connecté, aucune cave ne doit rester. */
-export async function start(cleanup: (uid: string) => Promise<void>): Promise<{ user: User | null; clean: boolean }> {
-  await auth.authStateReady();
-  const user = auth.currentUser;
-  return { user, clean: user && localStorage.getItem(WIPE) === null ? true : await wipe(4, cleanup) };
+/** Au démarrage, avant tout usage de Firestore : termine un effacement interrompu. Sans compte connecté, aucune cave ne doit rester. `clear` retire les autres données d'un compte. */
+export async function start(clear: (uid: string) => Promise<void>): Promise<{ user: User | null; clean: boolean }> {
+  cleanup = clear; await auth.authStateReady();
+  const user = auth.currentUser, owner = localStorage.getItem(OWNER);
+  const clean = user && localStorage.getItem(WIPE) === null && (!owner || owner === user.uid) ? true : await wipe(4);
+  if (user && clean) localStorage.setItem(OWNER, user.uid);
+  return { user, clean };
 }
-/** Jamais de nouvelle connexion par-dessus la copie locale d'un autre compte. */
-async function mustBeClean() { if (localStorage.getItem(WIPE) !== null && !(await wipe(4))) throw { code: 'casier/pas-efface' }; }
-/** Prévient si le compte change ailleurs, par exemple une déconnexion dans un autre onglet. */
-export const watch = (uid: string, gone: () => void) => onAuthStateChanged(auth, u => { if (!leaving && u?.uid !== uid) gone(); });
+/** Jamais de nouvelle connexion par-dessus un compte actif, ni par-dessus la copie locale d'un autre compte. */
+async function mustBeClean() {
+  await auth.authStateReady(); if (auth.currentUser) throw { code: 'casier/deja-connecte' };
+  if ((localStorage.getItem(WIPE) !== null || localStorage.getItem(OWNER) !== null) && !(await wipe(4))) throw { code: 'casier/pas-efface' };
+}
+/** Prévient si le compte n'est plus connecté : déconnexion dans un autre onglet, session révoquée, compte supprimé. L'effacement est noté tout de suite, pour être repris au démarrage. */
+export const watch = (uid: string, gone: () => void) => onAuthStateChanged(auth, u => {
+  if (leaving || u?.uid === uid) return;
+  if (localStorage.getItem(WIPE) === null) localStorage.setItem(WIPE, uid);
+  gone();
+});
 
 const MESSAGES: Record<string, string> = {
   'auth/email-already-in-use': 'Un compte existe déjà avec cet e-mail. Connectez-vous.',
@@ -44,14 +55,16 @@ const MESSAGES: Record<string, string> = {
   'auth/too-many-requests': 'Trop d’essais. Patientez quelques minutes, puis réessayez.',
   'auth/network-request-failed': 'Pas de connexion à Internet. Réessayez une fois en ligne.',
   'casier/pas-efface': 'La cave du compte précédent n’est pas encore effacée. Fermez les autres onglets de Casier, puis réessayez.',
+  'casier/deja-connecte': 'Un compte est déjà connecté sur cet appareil. Fermez puis rouvrez Casier pour le retrouver.',
   'auth/user-disabled': 'Ce compte est désactivé.',
 };
 export const explain = (e: unknown) => MESSAGES[(e as { code?: string })?.code ?? ''] ?? 'L’opération a échoué. Réessayez dans un instant.';
 
-export async function signIn(email: string, password: string) { await mustBeClean(); return (await signInWithEmailAndPassword(auth, email, password)).user; }
+const own = (u: User) => { localStorage.setItem(OWNER, u.uid); return u; };
+export async function signIn(email: string, password: string) { await mustBeClean(); return own((await signInWithEmailAndPassword(auth, email, password)).user); }
 export async function signUp(email: string, password: string) {
   await mustBeClean(); const { user } = await createUserWithEmailAndPassword(auth, email, password);
-  void sendEmailVerification(user).catch(() => {}); return user;
+  own(user); void sendEmailVerification(user).catch(() => {}); return user;
 }
 export const resetPassword = (email: string) => sendPasswordResetEmail(auth, email);
 
