@@ -162,7 +162,7 @@ function reglages() {
     <section><h2>Casiers</h2>${cellar.racks.map(r => `<button class="row" data-rack="${h(r.id)}"><span><b>${h(r.name)}</b><small>${r.cols} colonnes, ${r.rows} rangées, ${r.depth} en profondeur</small></span></button>`).join('')}<button id="addrack">Ajouter un casier</button></section>
     <section><h2>Scan par IA</h2><label>Clé Gemini<input id="key" type="password" autocomplete="off" value="${h(ai.key)}"></label><label>Modèle<input id="model" list="models" value="${h(ai.model)}"><datalist id="models"></datalist></label><button id="test">Enregistrer et tester</button><p class="fine">La clé reste sur cet appareil et n’est jamais incluse dans la sauvegarde. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Créer une clé gratuite</a></p></section>
     <section><h2>Sauvegarde</h2><p>${cellar.lastBackup ? `Dernière sauvegarde : ${h(cellar.lastBackup)}.` : 'Aucune sauvegarde pour l’instant.'} iOS peut effacer les données locales, alors gardez une copie dans Fichiers.</p><button id="export">Sauvegarder ma cave</button><label class="alt">Restaurer une sauvegarde<input id="import" type="file" accept=".json,application/json"></label></section>
-    <section><h2>Base LWIN</h2><p>${lwinTotal ? `${lwinTotal.toLocaleString('fr')} vins chargés.` : 'Pas encore chargée. Le scan fonctionne sans elle, mais l’identité du vin n’est pas recoupée.'}</p><label class="alt">Charger lwin.json<input id="lw" type="file" accept=".json,application/json"></label><p class="fine">LWIN, par Liv-ex, licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Colonnes réduites par conversion.</p></section>
+    <section><h2>Base LWIN</h2><p>${lwinTotal ? `${lwinTotal.toLocaleString('fr')} vins chargés.` : 'Pas encore chargée. Le scan fonctionne sans elle, mais l’identité du vin n’est pas recoupée.'}</p><button id="getlw">${lwinTotal ? 'Recharger LWIN' : 'Charger LWIN'}</button><label class="alt">Utiliser mon propre fichier lwin.json<input id="lw" type="file" accept=".json,application/json"></label><p class="fine">LWIN, par Liv-ex, licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Modifié : colonnes réduites, spiritueux, coffrets et fiches supprimées retirés. Environ 5 Mo à télécharger, de préférence en Wi-Fi.</p></section>
     ${cellar.opened.length ? `<section><h2>Bouteilles ouvertes</h2>${cellar.opened.slice(0, 50).map(o => `<p>${h(o.date)} : ${h(o.title)}</p>`).join('')}</section>` : ''}`;
   document.querySelectorAll<HTMLElement>('[data-rack]').forEach(b => (b.onclick = () => rack(cellar.racks.find(r => r.id === b.dataset.rack)!)));
   $('#addrack').onclick = () => rack({ id: newId(), name: `Casier ${String.fromCharCode(65 + cellar.racks.length)}`, cols: 6, rows: 5, depth: 1 }, true);
@@ -182,7 +182,16 @@ function reglages() {
   };
   const read = (s: string, f: (t: string) => Promise<void>) => ($<HTMLInputElement>(s).onchange = async e => { const x = (e.target as HTMLInputElement).files?.[0]; if (!x) return; try { await f(await x.text()); } catch (er) { toast((er as Error).message); } });
   read('#import', async t => { const c = parseBackup(t); if (!confirm(`Remplacer la cave actuelle par cette sauvegarde (${c.wines.length} vins) ?`)) return; cellar = c; await save(); render(); toast('Cave restaurée.'); });
-  read('#lw', async t => { const n = parseLwin(t).length; await saveLwin(t, n); lwinTotal = n; lwinReady = null; render(); toast('Base LWIN chargée.'); });
+  const useLwin = async (t: string) => { const n = parseLwin(t).length; await saveLwin(t, n); lwinTotal = n; lwinReady = null; if (view === 'reglages') render(); toast('Base LWIN chargée.'); };
+  read('#lw', useLwin);
+  $<HTMLButtonElement>('#getlw').onclick = async e => {
+    const b = e.currentTarget as HTMLButtonElement, label = b.textContent; b.disabled = true; b.textContent = 'Téléchargement…';
+    try {
+      const r = await fetch('./lwin.json').catch(() => null);
+      if (!r?.ok) throw new Error('Téléchargement impossible. Vérifiez votre connexion et réessayez.');
+      await useLwin(await r.text());
+    } catch (er) { toast(er instanceof Error ? er.message : 'Chargement impossible.'); b.disabled = false; b.textContent = label; }
+  };
 }
 function rack(r: Rack, isNew = false) {
   const n = (k: 'cols' | 'rows' | 'depth', t: string, max: number) => `<label>${t}<input name="${k}" type="number" inputmode="numeric" min="1" max="${max}" value="${r[k]}" required></label>`;

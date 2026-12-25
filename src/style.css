@@ -28,3 +28,4 @@ form,.actions{display:flex;flex-direction:column;gap:12px}.two{display:grid;grid
 .photo{display:block;max-height:190px;max-width:100%;border-radius:10px}.open{padding:16px;background:var(--paper);border-radius:12px}.open.boire h3{color:var(--moss)}.open.vite h3,.open.depasse h3{color:var(--rust)}.years{font-size:1.8rem;line-height:1.1}
 fieldset{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:0}.pick{display:flex;gap:10px;align-items:center;min-height:44px}.pick input{width:22px;min-height:22px;flex:none}.error{color:var(--rust)}
 .toast{position:fixed;inset:auto 16px calc(env(safe-area-inset-bottom) + 84px);max-width:520px;margin:auto;padding:13px 16px;background:var(--ink);color:#fff;border-radius:12px;z-index:9}
+button:disabled{opacity:.6;cursor:default}
