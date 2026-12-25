@@ -1,0 +1,4 @@
+lwin.json : base LWIN, par Liv-ex (https://www.liv-ex.com/Lwin)
+Licence : Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Modifications : conversion en JSON, colonnes réduites, spiritueux, coffrets et fiches supprimées ou fusionnées retirés.
+Fournie sans garantie. Liv-ex ne cautionne pas cette application.
