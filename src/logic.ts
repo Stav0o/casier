@@ -64,6 +64,14 @@ export function windowText(x: Window): string {
   if (x.to !== null) return `Jusqu’en ${x.to}`;
   return 'Non renseigné';
 }
+/** Années à dessiner sur la fiche, regroupées par état avec la même règle que le reste de l'app. `null` : rien à dessiner sans l'inventer. */
+export function timeline(x: Window, vintage: number | null, year: number): { start: number; end: number; endless: boolean; parts: { status: Status; years: number }[] } | null {
+  if (x.from === null && x.to === null) return null;
+  const known = [x.from, x.to, year].filter(n => n !== null), endless = x.to === null;
+  const start = Math.min(vintage ?? year, ...known), end = Math.max(...known) + (endless ? 5 : 0), parts: { status: Status; years: number }[] = [];
+  for (let y = start; y <= end; y++) { const status = statusFor(x.from, x.to, y), last = parts.at(-1); if (last?.status === status) last.years++; else parts.push({ status, years: 1 }); }
+  return { start, end, endless, parts };
+}
 /** Du plus pressé au moins pressé. */
 export const URGENCY: Status[] = ['vite', 'boire', 'depasse', 'inconnu', 'garder'];
 /** Vins en cave par urgence. Avec un plat : seulement ceux dont le guide écrit l'accord. `outside` : vins absents du guide, donc jamais proposés. */

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { FOODS, findGuide, guide, indexLwin, matchLwin, resizeRack, windowFor, windowText } from '../src/logic';
+import { FOODS, findGuide, guide, indexLwin, matchLwin, resizeRack, timeline, windowFor, windowText } from '../src/logic';
 import { openBottle } from '../src/moves';
 import { lwinDetail } from '../src/lwin-fr';
 import { emptyCellar, exportCellar, parseBackup } from '../src/store';
@@ -15,6 +15,16 @@ describe('garde', () => {
     expect(windowFor(wine({ vintage: 2020 }), 2026).status).toBe('garder');
     expect(windowFor(wine({ vintage: 2000 }), 2026).status).toBe('depasse');
     expect(windowFor(wine({ vintage: 2007 }), 2026).status).toBe('vite');
+  });
+  it('dessine la frise avec la même règle que l’état affiché', () => {
+    const band = (o: Partial<Wine>, year = 2026) => { const w = wine(o), t = timeline(windowFor(w, year), w.vintage, year); return t && [t.start, t.end, ...t.parts.map(p => `${p.status} ${p.years}`)]; };
+    expect(band({ from: 2021, to: 2031, vintage: 2016 })).toEqual([2016, 2031, 'garder 5', 'boire 9', 'vite 2']);
+    expect(band({ from: 2020, to: 2022, vintage: 2018 })).toEqual([2018, 2026, 'garder 2', 'boire 1', 'vite 2', 'depasse 4']);
+    expect(band({ from: 2027, to: 2027, vintage: null })).toEqual([2026, 2027, 'garder 1', 'boire 1']);
+    expect(band({ from: null, to: 2027, vintage: null })).toEqual([2026, 2027, 'vite 2']);
+    expect(band({ from: 2024, vintage: 2020 })).toEqual([2020, 2031, 'garder 4', 'boire 8']);
+    expect(band({ appellation: 'Champagne', color: 'effervescent' })).toBeNull(); expect(band({ appellation: 'Margot' })).toBeNull();
+    for (let y = 2016; y < 2040; y++) { const w = windowFor(wine({ from: 2021, to: 2031 }), y), t = timeline(w, 2016, y)!; let i = y - t.start; expect(t.parts.find(p => (i -= p.years) < 0)!.status).toBe(w.status); }
   });
   it('n’invente rien', () => {
     for (const o of [{ appellation: 'Margot' }, { appellation: '' }, { vintage: null }, { color: 'blanc' as const }, { color: null }, { appellation: 'Graves' }])

@@ -217,7 +217,7 @@ export class Cellar3D {
     const add = (k: string, it: Item) => { const s = sets.get(k); if (s) s.push(it); else sets.set(k, [it]); };
     // Formes allégées pour les rangs du fond et les très grandes caves : l'œil ne voit pas la différence, le téléphone si.
     const huge = this.units.reduce((a, u) => a + u.layout.places.length, 0) > 260;
-    for (const u of this.units) {
+    for (const u of this.units) if (this.seen(u)) {
       const { rack: r, layout: l } = u, shown = Math.min(o.layer, r.depth - 1); let used = 0;
       for (const p of l.places) for (let d = 0; d < r.depth; d++) {
         const slot = slotKey(r.id, p.col, p.row, d), w = this.occ.get(slot); if (w) used++;
@@ -254,16 +254,19 @@ export class Cellar3D {
       this.key.target.position.copy(mid); this.key.position.copy(mid).add(new THREE.Vector3(-0.42, 0.62, 1).multiplyScalar(R + size.z + 6));
       Object.assign(this.key.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 0.5, far: (R + size.z + 6) * 3 }); this.key.shadow.camera.updateProjectionMatrix();
     }
-    this.fill(c, o);
-    const focus = this.units.some(u => u.rack.id === o.focus) ? o.focus : null, lead = this.units.find(u => u.rack.id === focus) ?? this.units[0];
+    const focus = this.units.some(u => u.rack.id === o.focus) ? o.focus : null, refocus = focus !== this.focus; this.focus = focus;
+    this.fill(c, o); for (const u of this.units) u.group.visible = this.seen(u);
+    const lead = this.units.find(u => u.rack.id === focus) ?? this.units[0];
     if (lead) { const l = lead.layout; this.glow.position.set(lead.x, PLINTH + WALL + l.innerHeight - HEADER - 0.1, FRONT - 0.75); this.glow.intensity = 5 + l.innerWidth * 0.7; }
-    const refocus = focus !== this.focus, swing = o.open !== this.opening; this.focus = focus; this.opening = o.open;
+    const swing = o.open !== this.opening; this.opening = o.open;
     if (swing) { const a = this.open, b = o.open ? 1 : 0; this.tween('porte', 750, t => { const e = t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2; this.swing(a + (b - a) * e); }); }
     else if (refocus) this.swing(this.open);
     if (changed || refocus) this.setMoved(false);
     if (changed || refocus || (swing && !this.moved)) this.frame(this.ready && !changed);
     this.renderer.shadowMap.needsUpdate = true; this.draw();
   }
+  /** Un casier choisi se montre seul : son voisin ne dépasse pas sur les réglages. */
+  private seen(u: Unit) { return !this.focus || u.rack.id === this.focus; }
   /** Une seule porte s'ouvre, celle du casier choisi : ouverte, elle cacherait l'armoire d'à côté. */
   private active() { return this.units.length === 1 ? this.units[0]! : this.units.find(u => u.rack.id === this.focus) ?? null; }
   private swing(a: number) { this.open = a; const on = this.active(); for (const u of this.units) for (const { pivot, dir } of u.leaves) pivot.rotation.y = u === on ? -dir * a * OPEN[dir] : 0; }
@@ -281,7 +284,7 @@ export class Cellar3D {
     return out;
   }
   private bounds(focus: string | null) { return new THREE.Box3().setFromPoints(this.corners(focus, false)); }
-  /** Cadre l'armoire choisie, ou toutes, dans l'espace disponible. */
+  /** Cadre l'armoire choisie, ou toutes, dans l'espace disponible. Elle reste posée en bas, sur le sol de la pièce. */
   frame(smooth = false) {
     const w = this.host.clientWidth, h = this.host.clientHeight, box = this.bounds(this.focus ?? null); if (!w || !h || box.isEmpty()) return this.draw();
     const cam = this.camera.clone(), target = box.getCenter(new THREE.Vector3()).setZ(0), dir = new THREE.Vector3().setFromSphericalCoords(1, 1.5, this.active() ? VIEW : VIEW / 2);
@@ -291,7 +294,7 @@ export class Cellar3D {
       cam.position.copy(target).addScaledVector(dir, d); cam.lookAt(target); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
       const q = pts.map(p => p.clone().project(cam)), xs = q.map(p => p.x), ys = q.map(p => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
       right.setFromMatrixColumn(cam.matrixWorld, 0); up.setFromMatrixColumn(cam.matrixWorld, 1);
-      target.addScaledVector(right, ((x0 + x1) / 2) * d * tan * cam.aspect).addScaledVector(up, ((y0 + y1) / 2) * d * tan); d *= Math.max((x1 - x0) / 1.9, (y1 - y0) / 1.92);
+      target.addScaledVector(right, ((x0 + x1) / 2) * d * tan * cam.aspect).addScaledVector(up, (y0 + 0.96) * d * tan); d *= Math.max((x1 - x0) / 1.9, (y1 - y0) / 1.92);
     }
     const to = target.clone().addScaledVector(dir, d), p0 = this.camera.position.clone(), t0 = this.controls.target.clone();
     this.controls.minDistance = Math.min(5, d * 0.5); this.controls.maxDistance = d * 1.6; this.camera.far = d * 4 + 80; this.camera.updateProjectionMatrix();
@@ -300,7 +303,7 @@ export class Cellar3D {
     this.ready = true;
   }
   private setMoved(v: boolean) { if (v !== this.moved) { this.moved = v; this.onMove(v); } }
-  private clamp() { const b = this.bounds(null), t = this.controls.target; t.x = Math.min(b.max.x, Math.max(b.min.x, t.x)); t.y = Math.min(b.max.y, Math.max(b.min.y, t.y)); }
+  private clamp() { const b = this.bounds(this.focus ?? null), t = this.controls.target; t.x = Math.min(b.max.x, Math.max(b.min.x, t.x)); t.y = Math.min(b.max.y, Math.max(b.min.y, t.y)); }
   private resize() {
     const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return;
     this.renderer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); if (this.moved) this.draw(); else this.frame();
@@ -313,7 +316,7 @@ export class Cellar3D {
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera);
     if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -FRONT), hit)) return null;
     for (const u of this.units) {
-      if (Math.abs(hit.x - u.x) > u.layout.width / 2) continue;
+      if (!this.seen(u) || Math.abs(hit.x - u.x) > u.layout.width / 2) continue;
       const p = placeAt(u.layout, hit.x - u.x, hit.y); if (!p) return null;
       const slot = slotKey(u.rack.id, p.col, p.row, Math.min(this.layer, u.rack.depth - 1)); return { slot, wine: this.occ.get(slot) ?? null };
     }
