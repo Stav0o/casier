@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { STAGES, choices, course, forAll, noFilter, outside, priceOf, suggest, type Choice } from '../src/evening';
-import { FOODS, findGuide } from '../src/logic';
+import { FOODS, findGuide, guide, pairings, sharedList } from '../src/logic';
 import { emptyCellar } from '../src/store';
-import type { Cellar, Tasting, Wine } from '../src/types';
+import { COLORS, type Cellar, type Color, type Tasting, type Wine } from '../src/types';
 
 // Margaux rouge : 10 à 20 ans. Bœuf et gibier sont dans le guide, pas les fruits de mer.
 const wine = (o: Partial<Wine> = {}): Wine => ({ id: 'w', producer: 'Test', cuvee: '', appellation: 'Margaux', vintage: 2015, color: 'rouge', alcohol: '', format: '', qty: 2, slots: [], notes: '', price: '', photo: '', lwin: '', origin: 'manuel', from: null, to: null, addedAt: '', ...o });
@@ -90,10 +90,35 @@ describe('repas complet', () => {
 });
 
 describe('accords du guide relus face à la source', () => {
-  // Relecture du 26/12/2026 : ces familles venaient d'un mot mal rangé (« jambon à la crème » n'est pas un dessert, « poisson en sauce » n'est pas un plat mijoté).
-  it.each([
-    ['Nuits-saint-georges', 'charcuterie dessert'], ['Puligny-montrachet', 'charcuterie dessert'], ['Côtes-du-rhône', 'dessert'], ['Pessac-léognan', 'plats-mijotes'], ['Graves', 'plats-mijotes'],
-    ['Sancerre', 'plats-mijotes'], ['Muscadet-sèvre-et-maine', 'plats-mijotes grillades'], ['Hermitage', 'plats-mijotes'], ['Sauternes', 'charcuterie'], ['Alsace riesling', 'charcuterie'],
-    ['Cassis', 'grillades'], ['Châteauneuf-du-pape', 'grillades'], ['Côtes-de-provence', 'gibier'], ['Côte-rôtie', 'cuisine-epicee'],
-  ])('%s : pas de %s', (name, wrong) => { const e = findGuide(name)!; expect(e.name).toBe(name); for (const f of wrong.split(' ')) { expect(FOODS[f]).toBeTruthy(); expect(e.foods).not.toContain(f); } });
+  // Relecture du 26/12/2026 : ces familles venaient d'un mot mal rangé (« terrine de poisson » n'est pas de la charcuterie, « poisson en sauce » n'est pas un plat mijoté).
+  it.each([['Muscadet-sèvre-et-maine', 'blanc', 'plats-mijotes grillades'], ['Sauternes', 'moelleux', 'charcuterie'], ['Alsace riesling', 'blanc', 'charcuterie'], ['Côte-rôtie', 'rouge', 'cuisine-epicee']] as const)('%s : pas de %s %s', (name, color, wrong) => {
+    const { foods } = pairings(findGuide(name)!, color); expect(foods.length).toBeGreaterThan(0); for (const f of wrong.split(' ')) { expect(FOODS[f]).toBeTruthy(); expect(foods).not.toContain(f); }
+  });
+});
+
+describe('accords par couleur', () => {
+  const of = (name: string, color: Color | null) => pairings(findGuide(name)!, color);
+  it.each([['Beaune', 'gibier', 'poisson'], ['Cassis', '', 'poisson'], ['Nuits-saint-georges', 'gibier', 'poisson'], ['Châteauneuf-du-pape', 'gibier', 'fruits-de-mer'], ['Chinon', 'boeuf', 'poisson'], ['Pessac-léognan', 'gibier', 'fruits-de-mer'], ['Sancerre', 'boeuf', 'fruits-de-mer'], ['Bandol', 'gibier', 'fruits-de-mer'], ['Bordeaux', 'boeuf', 'fruits-de-mer']])('%s : les plats du rouge ne sont pas ceux du blanc', (name, red, white) => {
+    if (red) { expect(of(name, 'rouge').foods).toContain(red); expect(of(name, 'blanc').foods).not.toContain(red); }
+    expect(of(name, 'blanc').foods).toContain(white); expect(of(name, 'rouge').foods).not.toContain(white);
+  });
+  it('quand la source ne dit pas la couleur, rien n’est proposé', () => {
+    for (const a of ['Vacqueyras', 'Côtes-du-rhône', 'Saint-joseph', 'Hermitage', 'Gigondas', 'Corbières', 'Minervois']) for (const c of COLORS) expect(of(a, c), `${a} ${c}`).toMatchObject({ foods: [], gap: 'source' });
+    expect(of('Cassis', 'rouge')).toMatchObject({ foods: [], gap: 'source' });
+    expect(choices(cave([wine({ appellation: 'Hermitage' })]), Y, 'boeuf')).toEqual([]); expect(outside(cave([wine({ appellation: 'Hermitage' })]), 'boeuf')).toBe(1);
+  });
+  it('sans type de vin, demande de le préciser au lieu de deviner', () => expect(of('Beaune', null)).toMatchObject({ foods: [], gap: 'color' }));
+  it('une fiche qui ne parle que du rouge ne dit rien d’un blanc', () => { expect(of('Margaux', 'blanc')).toMatchObject({ foods: [], gap: 'source' }); expect(of('Margaux', null).foods).toContain('boeuf'); });
+  it('une fiche sans accord le dit', () => expect(of('Vouvray', 'blanc')).toMatchObject({ foods: [], gap: 'none' }));
+  it('une seule liste donnée pour toute l’appellation reste valable', () => { expect(of('Champagne', 'effervescent').foods).toContain('aperitif'); expect(sharedList(findGuide('Champagne')!, 'effervescent')).toBe(true); });
+  it('Banyuls : le foie gras va avec le rouge et le blanc, pas avec le rosé', () => { expect(of('Banyuls', 'rouge').foods).toContain('foie-gras'); expect(of('Banyuls', 'blanc').foods).not.toContain('gibier'); expect(of('Banyuls', 'rosé').foods).toEqual(['dessert']); });
+  it('Bordeaux rosé : grillades et fruits de mer', () => expect(of('Bordeaux', 'rosé').foods).toEqual(expect.arrayContaining(['grillades', 'fruits-de-mer'])));
+  it('Bandol blanc : fromage de chèvre', () => expect(of('Bandol', 'blanc').foods).toContain('fromage'));
+  it('chaque accord a une source, et chaque famille existe', () => {
+    for (const g of guide) for (const c of COLORS) { const { foods, sources } = pairings(g, c); for (const f of foods) expect(FOODS[f], `${g.name} ${f}`).toBeTruthy(); expect(new Set(foods).size).toBe(foods.length); if (foods.length) { expect(sources.length).toBeGreaterThan(0); for (const s of sources) { expect(s.url).toMatch(/^https:\/\//); expect(s.name).toBeTruthy(); } } }
+  });
+  it('« Ce soir » suit la couleur du vin', () => {
+    const c = cave([wine({ id: 'r', appellation: 'Beaune' }), wine({ id: 'b', appellation: 'Beaune', color: 'blanc' }), wine({ id: '?', appellation: 'Beaune', color: null })]);
+    expect(ids(choices(c, Y, 'gibier'))).toEqual(['r']); expect(ids(choices(c, Y, 'poisson'))).toEqual(['b']); expect(outside(c, 'poisson')).toBe(1);
+  });
 });

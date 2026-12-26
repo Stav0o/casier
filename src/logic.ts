@@ -5,7 +5,12 @@ export type Garde = [number, number | null] | 'jeune';
 export interface GuideEntry {
   name: string; url: string; garde: Partial<Record<Color, Garde>>;
   temp: Partial<Record<string, [number, number]>>; foods: string[]; note: string;
+  /** Accords d'une source qui nomme la couleur. Ils passent avant `foods`, donnés pour toute l'appellation. */
+  colors?: Partial<Record<Color, string[]>>; sources?: Source[];
+  /** La fiche mélange les couleurs sans dire laquelle : ses plats ne sont pas repris. */
+  split?: boolean;
 }
+export interface Source { name: string; url: string }
 export const guide = guideData as unknown as GuideEntry[];
 
 export const FOODS: Record<string, string> = {
@@ -74,9 +79,18 @@ export function timeline(x: Window, vintage: number | null, year: number): { sta
 }
 /** Du plus pressé au moins pressé. */
 export const URGENCY: Status[] = ['vite', 'boire', 'depasse', 'inconnu', 'garder'];
-/** Le guide donne ses accords par appellation, sans les séparer par couleur. */
-export const mixedColors = (e: GuideEntry) =>
-  new Set([...Object.keys(e.garde), ...Object.keys(e.temp)].map(c => (c === 'moelleux' || c === 'effervescent' ? 'blanc' : c))).size > 1;
+/** Pourquoi il n'y a pas d'accord : `color` type de vin à préciser, `source` la source ne le dit pas pour cette couleur, `none` aucun accord dans la source. */
+export interface Pairings { foods: string[]; sources: Source[]; gap: '' | 'color' | 'source' | 'none' }
+/** Accords d'un vin de cette couleur. Rien n'est repris d'une autre couleur ni déduit. */
+export function pairings(e: GuideEntry, color: Color | null): Pairings {
+  const own = color && e.colors?.[color], hachette = [{ name: `Hachette Vins, ${e.name}`, url: e.url }];
+  if (own) return { foods: own, sources: e.sources ?? hachette, gap: '' };
+  const known = [...Object.keys(e.garde), ...Object.keys(e.temp)], covered = !color || !known.length || known.includes(color);
+  if (e.foods.length && covered) return { foods: e.foods, sources: hachette, gap: '' };
+  return { foods: [], sources: hachette, gap: !color && e.colors ? 'color' : e.foods.length || e.split || e.colors ? 'source' : 'none' };
+}
+/** La source donne une seule liste pour toutes les couleurs de l'appellation. */
+export const sharedList = (e: GuideEntry, color: Color | null) => !(color && e.colors?.[color]) && new Set([...Object.keys(e.garde), ...Object.keys(e.temp)].map(c => (c === 'moelleux' || c === 'effervescent' ? 'blanc' : c))).size > 1;
 
 export interface LwinIndex { rows: LwinRow[]; hay: string[] }
 /** Normalise la base une seule fois : chaque recherche ne fait ensuite que comparer du texte. */

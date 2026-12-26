@@ -3,7 +3,14 @@
 Maquette validée par l'utilisateur le 26/12/2026 (« Oui, codez-la »). Logique dans `src/evening.ts`, écrans dans `src/main.ts` (de `why` à `restoreAll`), styles sous « Ce soir » dans `src/style.css`.
 
 ## D'où viennent les raisons
-Trois sources, jamais autre chose : la garde (guide ou dates saisies), les accords écrits dans le guide, le carnet de l'utilisateur. Pas de prix du marché, pas d'avis de communauté, pas de conseil d'IA.
+Trois sources, jamais autre chose : la garde (guide ou dates saisies), les accords écrits dans une source nommée, le carnet de l'utilisateur. Pas de prix du marché, pas d'avis de communauté, pas de conseil d'IA.
+
+### Accords par couleur
+`pairings(fiche, couleur)` dans `src/logic.ts` est le seul endroit qui dit quels plats vont avec un vin.
+- `colors` et `sources` d'une fiche : accords d'une source qui nomme la couleur (sites officiels des vignobles). Ils passent avant ceux du guide Hachette, et la fiche du vin affiche leurs liens.
+- `foods` : liste Hachette, reprise seulement pour les couleurs dont la fiche parle.
+- `split` : Hachette mélange les plats de plusieurs couleurs sans dire laquelle. Rien n'est repris.
+- Sans source pour une couleur, l'app ne propose rien et le dit. Ne jamais déduire la couleur de l'ordre des plats.
 
 ## Ordre des vins
 1. L'urgence : à boire vite, à boire, repère dépassé, garde non renseignée, à garder.
@@ -14,7 +21,7 @@ Trois sources, jamais autre chose : la garde (guide ou dates saisies), les accor
 
 - **Trois idées** : jamais un vin à garder. Sans plat, une par couleur d'abord, parmi les bouteilles prêtes.
 - **« Surprenez-moi »** : tirage à chances égales, seulement parmi « à boire vite » et « à boire ».
-- **Vin absent du guide** : jamais proposé pour un plat, sauf si l'utilisateur l'a aimé avec ce plat. Les autres sont comptés à part.
+- **Vin sans accord vérifié** (absent du guide, ou source muette pour sa couleur) : jamais proposé pour un plat, sauf si l'utilisateur l'a aimé avec ce plat. Les autres sont comptés à part.
 - **« Simple » et « Belle occasion »** : selon le prix payé saisi dans la fiche. Limite de 20 € au départ, réglable avec « Changer », retenue sur l'appareil (`belle-occasion`). Un vin sans prix n'est proposé dans aucun des deux, et l'écran le dit.
 
 ## Repas complet

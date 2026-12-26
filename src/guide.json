@@ -9,11 +9,36 @@
    ]
   },
   "temp": {},
-  "foods": [
-   "fruits-de-mer",
-   "charcuterie"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "boeuf",
+    "grillades",
+    "charcuterie",
+    "dessert"
+   ],
+   "blanc": [
+    "aperitif",
+    "poisson",
+    "fruits-de-mer",
+    "viande-blanche",
+    "fromage"
+   ],
+   "rosé": [
+    "aperitif",
+    "grillades",
+    "fruits-de-mer",
+    "dessert"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Planète Bordeaux, syndicat des Bordeaux et Bordeaux Supérieur",
+    "url": "https://www.planete-bordeaux.fr/syndicat/nos-appellations"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Bordeaux supérieur",
@@ -38,18 +63,39 @@
     12
    ]
   },
-  "foods": [
-   "boeuf",
-   "porc",
-   "viande-blanche",
-   "gibier",
-   "fruits-de-mer",
-   "foie-gras",
-   "champignons",
-   "fromage",
-   "dessert"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "gibier",
+    "volaille",
+    "agneau",
+    "plats-mijotes",
+    "champignons",
+    "dessert"
+   ],
+   "blanc": [
+    "aperitif",
+    "foie-gras",
+    "viande-blanche",
+    "fromage",
+    "dessert"
+   ],
+   "moelleux": [
+    "aperitif",
+    "foie-gras",
+    "viande-blanche",
+    "fromage",
+    "dessert"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Planète Bordeaux, syndicat des Bordeaux et Bordeaux Supérieur",
+    "url": "https://www.planete-bordeaux.fr/syndicat/nos-appellations"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Pauillac",
@@ -142,16 +188,32 @@
     18
    ]
   },
-  "foods": [
-   "boeuf",
-   "viande-blanche",
-   "gibier",
-   "poisson",
-   "fruits-de-mer",
-   "champignons",
-   "fromage"
+  "foods": [],
+  "note": "Certains crus et grands millésimes : plus longtemps.",
+  "colors": {
+   "rouge": [
+    "gibier",
+    "volaille"
+   ],
+   "blanc": [
+    "viande-blanche",
+    "fruits-de-mer",
+    "poisson",
+    "porc",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bordeaux, site officiel",
+    "url": "https://www.bordeaux.com/fr/accords/"
+   },
+   {
+    "name": "Vins de Bordeaux, repas de Noël",
+    "url": "https://www.bordeaux.com/fr/mag/blog/quel-vin-servir-a-noel-les-astuces-pour-ne-pas-se-tromper/"
+   }
   ],
-  "note": "Certains crus et grands millésimes : plus longtemps."
+  "split": true
  },
  {
   "name": "Graves",
@@ -167,15 +229,24 @@
     17
    ]
   },
-  "foods": [
-   "boeuf",
-   "viande-blanche",
-   "gibier",
-   "poisson",
-   "fruits-de-mer",
-   "fromage"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "blanc": [
+    "viande-blanche",
+    "fruits-de-mer",
+    "poisson",
+    "porc",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bordeaux, site officiel",
+    "url": "https://www.bordeaux.com/fr/accords/"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Médoc",
@@ -351,13 +422,28 @@
     15
    ]
   },
-  "foods": [
-   "porc",
-   "viande-blanche",
-   "gibier",
-   "fromage"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "agneau",
+    "boeuf",
+    "volaille",
+    "gibier",
+    "fromage"
+   ],
+   "blanc": [
+    "poisson",
+    "fruits-de-mer"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9MzYyJnw%3D"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Beaune",
@@ -382,15 +468,27 @@
     18
    ]
   },
-  "foods": [
-   "volaille",
-   "gibier",
-   "poisson",
-   "fruits-de-mer",
-   "charcuterie",
-   "fromage"
+  "foods": [],
+  "note": "Certains crus ou grands millésimes : plus longtemps.",
+  "colors": {
+   "rouge": [
+    "gibier",
+    "fromage"
+   ],
+   "blanc": [
+    "volaille",
+    "viande-blanche",
+    "poisson",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9MjE3Jnw%3D"
+   }
   ],
-  "note": "Certains crus ou grands millésimes : plus longtemps."
+  "split": true
  },
  {
   "name": "Pommard",
@@ -443,17 +541,30 @@
     14
    ]
   },
-  "foods": [
-   "boeuf",
-   "volaille",
-   "viande-blanche",
-   "gibier",
-   "poisson",
-   "fruits-de-mer",
-   "charcuterie",
-   "fromage"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "volaille",
+    "viande-blanche",
+    "plats-mijotes",
+    "poisson",
+    "fromage"
+   ],
+   "blanc": [
+    "aperitif",
+    "poisson",
+    "fruits-de-mer",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9MjI2Jnw%3D"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Volnay",
@@ -498,16 +609,25 @@
     15
    ]
   },
-  "foods": [
-   "boeuf",
-   "grillades",
-   "poisson",
-   "fruits-de-mer",
-   "foie-gras",
-   "fromage",
-   "dessert"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "blanc": [
+    "viande-blanche",
+    "volaille",
+    "poisson",
+    "fruits-de-mer",
+    "foie-gras",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9MzUwJnw%3D"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Puligny-montrachet",
@@ -532,15 +652,31 @@
     16
    ]
   },
-  "foods": [
-   "porc",
-   "volaille",
-   "grillades",
-   "poisson",
-   "champignons",
-   "fromage"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "viande-blanche",
+    "porc",
+    "volaille",
+    "fromage"
+   ],
+   "blanc": [
+    "volaille",
+    "viande-blanche",
+    "foie-gras",
+    "fruits-de-mer",
+    "poisson",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9Mzc3Jnw%3D"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Mercurey",
@@ -565,14 +701,31 @@
     15
    ]
   },
-  "foods": [
-   "boeuf",
-   "viande-blanche",
-   "plats-mijotes",
-   "fruits-de-mer",
-   "fromage"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "boeuf",
+    "agneau",
+    "porc",
+    "volaille",
+    "plats-mijotes",
+    "fromage"
+   ],
+   "blanc": [
+    "aperitif",
+    "poisson",
+    "fruits-de-mer",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9MzQ3Jnw%3D"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Pouilly-fuissé",
@@ -647,14 +800,9 @@
     16
    ]
   },
-  "foods": [
-   "boeuf",
-   "agneau",
-   "grillades",
-   "poisson",
-   "charcuterie"
-  ],
-  "note": ""
+  "foods": [],
+  "note": "",
+  "split": true
  },
  {
   "name": "Côtes-de-provence",
@@ -681,18 +829,33 @@
     14
    ]
   },
-  "foods": [
-   "boeuf",
-   "agneau",
-   "plats-mijotes",
-   "grillades",
-   "poisson",
-   "charcuterie",
-   "fromage",
-   "dessert",
-   "aperitif"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "plats-mijotes",
+    "grillades",
+    "gibier",
+    "volaille"
+   ],
+   "blanc": [
+    "poisson",
+    "volaille",
+    "fromage"
+   ],
+   "rosé": [
+    "poisson",
+    "fruits-de-mer",
+    "cuisine-epicee"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Provence, dossier officiel",
+    "url": "https://www.vinsdeprovence.com/files/61b1e741/230420_civp_2023_dp_cotes_de_provence_vf.pdf"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Cassis",
@@ -722,15 +885,20 @@
     18
    ]
   },
-  "foods": [
-   "viande-blanche",
-   "gibier",
-   "plats-mijotes",
-   "poisson",
-   "fromage",
-   "cuisine-epicee"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "blanc": [
+    "poisson"
+   ]
+  },
+  "sources": [
+   {
+    "name": "INAO, Cassis",
+    "url": "https://www.inao.gouv.fr/node/38034/printable/pdf"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Saint-julien",
@@ -784,15 +952,9 @@
     16
    ]
   },
-  "foods": [
-   "boeuf",
-   "agneau",
-   "grillades",
-   "poisson",
-   "charcuterie",
-   "fromage"
-  ],
-  "note": ""
+  "foods": [],
+  "note": "",
+  "split": true
  },
  {
   "name": "Côte-rôtie",
@@ -862,14 +1024,9 @@
     18
    ]
   },
-  "foods": [
-   "viande-blanche",
-   "gibier",
-   "plats-mijotes",
-   "grillades",
-   "poisson"
-  ],
-  "note": ""
+  "foods": [],
+  "note": "",
+  "split": true
  },
  {
   "name": "Crozes-hermitage",
@@ -894,11 +1051,29 @@
     18
    ]
   },
-  "foods": [
-   "poisson",
-   "charcuterie"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "viande-blanche",
+    "volaille",
+    "charcuterie",
+    "boeuf",
+    "gibier",
+    "fromage"
+   ],
+   "blanc": [
+    "aperitif",
+    "poisson"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Crozes-Hermitage, site officiel",
+    "url": "https://www.crozes-hermitage-vin.fr/vins"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Hermitage",
@@ -923,12 +1098,9 @@
     18
    ]
   },
-  "foods": [
-   "boeuf",
-   "volaille",
-   "poisson"
-  ],
-  "note": "Grands millésimes : plus longtemps."
+  "foods": [],
+  "note": "Grands millésimes : plus longtemps.",
+  "split": true
  },
  {
   "name": "Cornas",
@@ -976,15 +1148,9 @@
     16
    ]
   },
-  "foods": [
-   "boeuf",
-   "volaille",
-   "gibier",
-   "plats-mijotes",
-   "grillades",
-   "charcuterie"
-  ],
-  "note": ""
+  "foods": [],
+  "note": "",
+  "split": true
  },
  {
   "name": "Châteauneuf-du-pape",
@@ -1009,16 +1175,33 @@
     18
    ]
   },
-  "foods": [
-   "boeuf",
-   "viande-blanche",
-   "gibier",
-   "plats-mijotes",
-   "poisson",
-   "fruits-de-mer",
-   "champignons"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "boeuf",
+    "agneau",
+    "grillades",
+    "gibier",
+    "fromage"
+   ],
+   "blanc": [
+    "poisson",
+    "fruits-de-mer",
+    "viande-blanche",
+    "volaille",
+    "champignons",
+    "foie-gras",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Châteauneuf-du-Pape, dossier officiel",
+    "url": "https://www.chateauneuf.com/wp-content/uploads/2023/10/DOSSIERDEPRESSE-2021_web.pdf"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Tavel",
@@ -1112,13 +1295,27 @@
     16
    ]
   },
-  "foods": [
-   "viande-blanche",
-   "charcuterie",
-   "fromage",
-   "dessert"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "volaille",
+    "fromage",
+    "dessert"
+   ],
+   "rosé": [
+    "poisson",
+    "fromage",
+    "dessert"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Loire, site officiel",
+    "url": "https://www.vinsdeloire.fr/fr/vins-loire/bourgueil"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Chinon",
@@ -1148,15 +1345,30 @@
     16
    ]
   },
-  "foods": [
-   "boeuf",
-   "viande-blanche",
-   "gibier",
-   "poisson",
-   "charcuterie",
-   "fromage"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "charcuterie",
+    "boeuf",
+    "grillades",
+    "plats-mijotes",
+    "fromage",
+    "dessert"
+   ],
+   "blanc": [
+    "aperitif",
+    "poisson",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Loire, site officiel",
+    "url": "https://www.vinsdeloire.fr/fr/vins-loire/chinon"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Vouvray",
@@ -1257,14 +1469,28 @@
     14
    ]
   },
-  "foods": [
-   "volaille",
-   "poisson",
-   "fruits-de-mer",
-   "charcuterie",
-   "fromage"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "boeuf"
+   ],
+   "blanc": [
+    "poisson",
+    "fruits-de-mer",
+    "fromage"
+   ],
+   "rosé": [
+    "grillades"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins du Centre-Loire, site officiel",
+    "url": "https://www.vins-centre-loire.com/fr/accords-mets-et-vins/"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Margaux",
@@ -1507,7 +1733,22 @@
   },
   "temp": {},
   "foods": [],
-  "note": ""
+  "note": "",
+  "colors": {
+   "blanc": [
+    "aperitif",
+    "poisson",
+    "viande-blanche",
+    "fromage",
+    "dessert"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins du Beaujolais, site officiel",
+    "url": "https://www.beaujolais.com/en/couleur/beaujolais-white-wines/"
+   }
+  ]
  },
  {
   "name": "Beaujolais-villages",
@@ -1544,7 +1785,22 @@
    "viande-blanche",
    "charcuterie"
   ],
-  "note": ""
+  "note": "",
+  "colors": {
+   "blanc": [
+    "aperitif",
+    "poisson",
+    "viande-blanche",
+    "fromage",
+    "dessert"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins du Beaujolais, site officiel",
+    "url": "https://www.beaujolais.com/en/couleur/beaujolais-white-wines/"
+   }
+  ]
  },
  {
   "name": "Brouilly",
@@ -1850,15 +2106,22 @@
     17
    ]
   },
-  "foods": [
-   "boeuf",
-   "volaille",
-   "gibier",
-   "poisson",
-   "fruits-de-mer",
-   "aperitif"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "volaille",
+    "plats-mijotes",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bordeaux, site officiel",
+    "url": "https://www.bordeaux.com/fr/accords/"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Blaye-côtes-de-bordeaux",
@@ -1880,15 +2143,34 @@
     17
    ]
   },
-  "foods": [
-   "boeuf",
-   "volaille",
-   "viande-blanche",
-   "plats-mijotes",
-   "poisson",
-   "fruits-de-mer"
+  "foods": [],
+  "note": "Blanc : certains vins se gardent 2 à 3 ans.",
+  "colors": {
+   "rouge": [
+    "boeuf",
+    "gibier",
+    "charcuterie",
+    "fromage"
+   ],
+   "blanc": [
+    "aperitif",
+    "poisson",
+    "fruits-de-mer",
+    "viande-blanche",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bordeaux, site officiel",
+    "url": "https://www.bordeaux.com/fr/accords/"
+   },
+   {
+    "name": "Vins de Blaye, site officiel",
+    "url": "https://vin-blaye.com/actualite/2015-05-17/les-vins-de-blaye-cotes-de-bordeaux-rouges-et-blancs-quels-accords/"
+   }
   ],
-  "note": "Blanc : certains vins se gardent 2 à 3 ans."
+  "split": true
  },
  {
   "name": "Côtes-de-bourg",
@@ -1913,16 +2195,24 @@
     17
    ]
   },
-  "foods": [
-   "boeuf",
-   "viande-blanche",
-   "gibier",
-   "poisson",
-   "fruits-de-mer",
-   "charcuterie",
-   "fromage"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "boeuf",
+    "fromage"
+   ],
+   "blanc": [
+    "porc"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bordeaux, site officiel",
+    "url": "https://www.bordeaux.com/fr/accords/"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Canon-fronsac",
@@ -2224,16 +2514,25 @@
     14
    ]
   },
-  "foods": [
-   "volaille",
-   "viande-blanche",
-   "grillades",
-   "poisson",
-   "fruits-de-mer",
-   "charcuterie",
-   "fromage"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "volaille",
+    "viande-blanche"
+   ],
+   "blanc": [
+    "poisson",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9MjQ2Jnw%3D"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Bourgogne-aligoté",
@@ -2335,15 +2634,35 @@
     16
    ]
   },
-  "foods": [
-   "boeuf",
-   "gibier",
-   "poisson",
-   "fruits-de-mer",
-   "charcuterie",
-   "fromage"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "aperitif",
+    "charcuterie",
+    "porc",
+    "boeuf",
+    "volaille",
+    "champignons",
+    "fromage",
+    "dessert"
+   ],
+   "blanc": [
+    "aperitif",
+    "fruits-de-mer",
+    "poisson",
+    "foie-gras",
+    "volaille",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9MjUwJnw%3D"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Bourgogne-hautes-côtes-de-beaune",
@@ -2369,15 +2688,36 @@
     16
    ]
   },
-  "foods": [
-   "agneau",
-   "porc",
-   "volaille",
-   "viande-blanche",
-   "poisson",
-   "fromage"
+  "foods": [],
+  "note": "Rouge, grands millésimes : jusqu’à 10 ans.",
+  "colors": {
+   "rouge": [
+    "aperitif",
+    "charcuterie",
+    "volaille",
+    "plats-mijotes",
+    "grillades",
+    "agneau",
+    "porc",
+    "viande-blanche",
+    "fromage",
+    "dessert"
+   ],
+   "blanc": [
+    "aperitif",
+    "poisson",
+    "fruits-de-mer",
+    "viande-blanche",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9MjQ3Jnw%3D"
+   }
   ],
-  "note": "Rouge, grands millésimes : jusqu’à 10 ans."
+  "split": true
  },
  {
   "name": "Crémant-de-bourgogne",
@@ -2395,14 +2735,30 @@
     8
    ]
   },
-  "foods": [
-   "volaille",
-   "poisson",
-   "fruits-de-mer",
-   "dessert",
-   "aperitif"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "blanc": [
+    "aperitif",
+    "volaille",
+    "poisson",
+    "fruits-de-mer"
+   ],
+   "rosé": [
+    "aperitif",
+    "dessert"
+   ],
+   "effervescent": [
+    "aperitif"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9MzAyJnw%3D"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Petit-chablis",
@@ -2522,16 +2878,30 @@
     15
    ]
   },
-  "foods": [
-   "boeuf",
-   "volaille",
-   "viande-blanche",
-   "poisson",
-   "charcuterie",
-   "champignons",
-   "fromage"
+  "foods": [],
+  "note": "Rouge, grands millésimes : jusqu’à 15 ans. Blanc, grands millésimes : 8 à 10 ans.",
+  "colors": {
+   "rouge": [
+    "boeuf",
+    "charcuterie",
+    "gibier",
+    "fromage"
+   ],
+   "blanc": [
+    "volaille",
+    "viande-blanche",
+    "porc",
+    "poisson",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9MzQwJnw%3D"
+   }
   ],
-  "note": "Rouge, grands millésimes : jusqu’à 15 ans. Blanc, grands millésimes : 8 à 10 ans."
+  "split": true
  },
  {
   "name": "Fixin",
@@ -2556,12 +2926,32 @@
     16
    ]
   },
-  "foods": [
-   "volaille",
-   "poisson",
-   "champignons"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "porc",
+    "boeuf",
+    "plats-mijotes",
+    "volaille",
+    "cuisine-epicee",
+    "fromage"
+   ],
+   "blanc": [
+    "charcuterie",
+    "fruits-de-mer",
+    "poisson",
+    "volaille",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9MzA3Jnw%3D"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Chambertin",
@@ -2632,13 +3022,22 @@
     14
    ]
   },
-  "foods": [
-   "volaille",
-   "viande-blanche",
-   "poisson",
-   "fromage"
+  "foods": [],
+  "note": "Rouge, grands millésimes et meilleurs premiers crus : plus longtemps.",
+  "colors": {
+   "rouge": [
+    "gibier",
+    "boeuf",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9MzU3Jnw%3D"
+   }
   ],
-  "note": "Rouge, grands millésimes et meilleurs premiers crus : plus longtemps."
+  "split": true
  },
  {
   "name": "Clos-de-la-roche",
@@ -2755,12 +3154,26 @@
     16
    ]
   },
-  "foods": [
-   "volaille",
-   "fruits-de-mer",
-   "fromage"
+  "foods": [],
+  "note": "Rouge : selon le millésime.",
+  "colors": {
+   "rouge": [
+    "volaille",
+    "gibier",
+    "agneau",
+    "fromage"
+   ],
+   "blanc": [
+    "fruits-de-mer"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9MzU5Jnw%3D"
+   }
   ],
-  "note": "Rouge : selon le millésime."
+  "split": true
  },
  {
   "name": "Vougeot",
@@ -2785,14 +3198,30 @@
     17
    ]
   },
-  "foods": [
-   "boeuf",
-   "gibier",
-   "grillades",
-   "poisson",
-   "fromage"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "volaille",
+    "agneau",
+    "gibier",
+    "plats-mijotes",
+    "cuisine-epicee",
+    "fromage"
+   ],
+   "blanc": [
+    "fruits-de-mer",
+    "poisson",
+    "volaille"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9NDEwJnw%3D"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Clos-de-vougeot",
@@ -2907,17 +3336,29 @@
     16
    ]
   },
-  "foods": [
-   "boeuf",
-   "volaille",
-   "viande-blanche",
-   "plats-mijotes",
-   "grillades",
-   "poisson",
-   "charcuterie",
-   "fromage"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "charcuterie",
+    "porc",
+    "agneau",
+    "viande-blanche",
+    "fromage"
+   ],
+   "blanc": [
+    "charcuterie",
+    "poisson",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9MzAwJnw%3D"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Ladoix",
@@ -2942,16 +3383,30 @@
     16
    ]
   },
-  "foods": [
-   "boeuf",
-   "volaille",
-   "viande-blanche",
-   "plats-mijotes",
-   "poisson",
-   "charcuterie",
-   "fromage"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "charcuterie",
+    "viande-blanche",
+    "boeuf",
+    "gibier",
+    "cuisine-epicee",
+    "fromage"
+   ],
+   "blanc": [
+    "fruits-de-mer",
+    "poisson",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9MzI2Jnw%3D"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Aloxe-corton",
@@ -2976,12 +3431,23 @@
     18
    ]
   },
-  "foods": [
-   "boeuf",
-   "gibier",
-   "fromage"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "boeuf",
+    "grillades",
+    "volaille",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9MjExJnw%3D"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Pernand-vergelesses",
@@ -3006,14 +3472,30 @@
     15
    ]
   },
-  "foods": [
-   "agneau",
-   "volaille",
-   "poisson",
-   "fruits-de-mer",
-   "fromage"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "viande-blanche",
+    "agneau",
+    "gibier",
+    "porc",
+    "boeuf",
+    "fromage"
+   ],
+   "blanc": [
+    "poisson",
+    "fruits-de-mer",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9MzYzJnw%3D"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Corton",
@@ -3038,15 +3520,28 @@
     16
    ]
   },
-  "foods": [
-   "volaille",
-   "viande-blanche",
-   "gibier",
-   "poisson",
-   "fruits-de-mer",
-   "fromage"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "boeuf",
+    "gibier",
+    "fromage"
+   ],
+   "blanc": [
+    "fruits-de-mer",
+    "poisson",
+    "volaille",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9MjkxJnw%3D"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Corton-charlemagne",
@@ -3094,14 +3589,27 @@
     16
    ]
   },
-  "foods": [
-   "volaille",
-   "gibier",
-   "poisson",
-   "charcuterie",
-   "fromage"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "boeuf",
+    "foie-gras",
+    "volaille",
+    "fromage"
+   ],
+   "blanc": [
+    "poisson",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9NDAwJnw%3D"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Chorey-lès-beaune",
@@ -3126,13 +3634,22 @@
     16
    ]
   },
-  "foods": [
-   "viande-blanche",
-   "poisson",
-   "charcuterie",
-   "fromage"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "charcuterie",
+    "volaille",
+    "boeuf"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9MjgwJnw%3D"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Monthélie",
@@ -3157,13 +3674,28 @@
     16
    ]
   },
-  "foods": [
-   "volaille",
-   "viande-blanche",
-   "poisson",
-   "fromage"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "volaille",
+    "agneau",
+    "viande-blanche",
+    "fromage"
+   ],
+   "blanc": [
+    "fruits-de-mer",
+    "poisson",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9MzU0Jnw%3D"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Saint-romain",
@@ -3188,17 +3720,26 @@
     15
    ]
   },
-  "foods": [
-   "agneau",
-   "volaille",
-   "viande-blanche",
-   "plats-mijotes",
-   "poisson",
-   "fruits-de-mer",
-   "charcuterie",
-   "fromage"
+  "foods": [],
+  "note": "",
+  "colors": {
+   "rouge": [
+    "viande-blanche",
+    "volaille",
+    "fromage"
+   ],
+   "blanc": [
+    "poisson",
+    "fromage"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bourgogne, site officiel",
+    "url": "https://www.vins-bourgogne.fr/vins-et-terroirs/la-bourgogne-et-ses-appellations/la-bourgogne-une-localisation-privilegiee,2377,9170.html?&args=Y29tcF9pZD0yMjA1JmFjdGlvbj12aWV3RmljaGUmaWQ9Mzk0Jnw%3D"
+   }
   ],
-  "note": ""
+  "split": true
  },
  {
   "name": "Beaumes-de-venise",
@@ -3303,17 +3844,9 @@
     18
    ]
   },
-  "foods": [
-   "boeuf",
-   "volaille",
-   "grillades",
-   "poisson",
-   "fruits-de-mer",
-   "charcuterie",
-   "champignons",
-   "fromage"
-  ],
-  "note": "Rouge, grands millésimes : au-delà de 10 ans."
+  "foods": [],
+  "note": "Rouge, grands millésimes : au-delà de 10 ans.",
+  "split": true
  },
  {
   "name": "Minervois",
@@ -3340,15 +3873,9 @@
     17
    ]
   },
-  "foods": [
-   "boeuf",
-   "gibier",
-   "poisson",
-   "fruits-de-mer",
-   "champignons",
-   "cuisine-epicee"
-  ],
-  "note": "Rouge, grands millésimes : jusqu’à 8 à 10 ans."
+  "foods": [],
+  "note": "Rouge, grands millésimes : jusqu’à 8 à 10 ans.",
+  "split": true
  },
  {
   "name": "Bandol",
@@ -3381,18 +3908,35 @@
     18
    ]
   },
-  "foods": [
-   "agneau",
-   "gibier",
-   "plats-mijotes",
-   "grillades",
-   "poisson",
-   "fruits-de-mer",
-   "fromage",
-   "dessert",
-   "aperitif"
+  "foods": [],
+  "note": "Rouge : parfois plus longtemps.",
+  "colors": {
+   "rouge": [
+    "boeuf",
+    "agneau",
+    "volaille",
+    "gibier",
+    "fromage"
+   ],
+   "blanc": [
+    "aperitif",
+    "poisson",
+    "fruits-de-mer",
+    "fromage"
+   ],
+   "rosé": [
+    "aperitif",
+    "poisson",
+    "cuisine-epicee"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins de Bandol, site officiel",
+    "url": "https://www.maisondesvins-bandol.com/fr/conseils.cfm"
+   }
   ],
-  "note": "Rouge : parfois plus longtemps."
+  "split": true
  },
  {
   "name": "Cahors",
@@ -3474,13 +4018,34 @@
     15
    ]
   },
-  "foods": [
-   "foie-gras",
-   "fromage",
-   "dessert",
-   "aperitif"
+  "foods": [],
+  "note": "Rouge et blanc : se gardent plusieurs dizaines d’années.",
+  "colors": {
+   "rouge": [
+    "foie-gras",
+    "gibier",
+    "fromage",
+    "dessert"
+   ],
+   "blanc": [
+    "foie-gras",
+    "fromage",
+    "dessert"
+   ],
+   "moelleux": [
+    "dessert"
+   ],
+   "rosé": [
+    "dessert"
+   ]
+  },
+  "sources": [
+   {
+    "name": "Vins du Roussillon, dossier officiel",
+    "url": "https://www.roussillon.wine/wp-content/uploads/2019/01/dossierdepresse-2018-copie.pdf"
+   }
   ],
-  "note": "Rouge et blanc : se gardent plusieurs dizaines d’années."
+  "split": true
  },
  {
   "name": "Pic-saint-loup",
@@ -3493,15 +4058,21 @@
    "rosé": "jeune"
   },
   "temp": {},
-  "foods": [
-   "boeuf",
-   "agneau",
-   "gibier",
-   "plats-mijotes",
-   "grillades",
-   "poisson",
-   "fruits-de-mer"
-  ],
-  "note": "Rosé : à boire dans l’année."
+  "foods": [],
+  "note": "Rosé : à boire dans l’année.",
+  "colors": {
+   "rouge": [
+    "boeuf",
+    "agneau",
+    "gibier",
+    "plats-mijotes"
+   ],
+   "rosé": [
+    "grillades",
+    "poisson",
+    "fruits-de-mer"
+   ]
+  },
+  "split": true
  }
 ]

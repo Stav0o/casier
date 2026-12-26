@@ -2,7 +2,7 @@ import './style.css';
 import { firstFree, layoutRack, usage } from './cabinet';
 import { BOTTLE_ART, STAR, flask, ic, type Icon } from './icons';
 import { CAPSULE, Cellar3D } from './cellar3d';
-import { FOODS, STATUS, findGuide, guide, indexLwin, matchLwin, mixedColors, occupied, resizeRack, slotKey, timeline, title, URGENCY, windowFor, windowText, type LwinIndex, type Status, type Window } from './logic';
+import { FOODS, STATUS, findGuide, guide, indexLwin, matchLwin, occupied, pairings, resizeRack, sharedList, slotKey, timeline, title, URGENCY, windowFor, windowText, type LwinIndex, type Status, type Window } from './logic';
 import { ORDER, STAGES, choices, course, forAll, noFilter, outside, priceOf, ready, suggest, type Choice, type Meal, type Stage } from './evening';
 import { conflicts, findSame, groupSlots, mergeInto, openBottle, placeAll, putBack, unplace, type Exit } from './moves';
 import { DISH_MAX, TEXT_MAX, isBlank, journal, keepNotes, rebuy, removeNote, setNote, type Draft, type Entry } from './notes';
@@ -208,7 +208,7 @@ function choose(w: Wine, f = '') {
 function why(p: Choice, f: string) {
   const { x, last, liked } = p, li = (icon: string, t: string, cls = '') => `<li class="${cls}">${icon}<span>${h(t)}</span></li>`, state = x.status === 'inconnu' ? 'Garde non renseignée' : STATUS[x.status];
   const memory = liked ? `Vous l’aviez aimé avec : ${(liked.dish || FOODS[f]!).toLowerCase()}, le ${brief(liked.date)}` : last?.again === false ? 'Vous aviez noté : à ne pas racheter' : last?.stars ? `Votre note : ${last.stars} sur 5, le ${brief(last.date)}${last.food || last.dish ? `, avec : ${(last.dish || FOODS[last.food!] || '').toLowerCase()}` : ''}` : '';
-  return `<ul class="why">${li(ring(x.status) || ic('ok', 18, 2.4), `${state}${x.young ? ', se boit jeune' : x.to !== null ? (x.status === 'depasse' ? ` depuis ${x.to}` : `, jusqu’en ${x.to}`) : ''}`, x.status)}${memory ? li(STAR, memory, 'loved') : ''}${f && p.guide ? li(ic('plat', 18, 2), `${FOODS[f]} : accord du guide pour ${x.entry!.name}${mixedColors(x.entry!) ? ', sans préciser la couleur' : ''}`) : ''}</ul>`;
+  return `<ul class="why">${li(ring(x.status) || ic('ok', 18, 2.4), `${state}${x.young ? ', se boit jeune' : x.to !== null ? (x.status === 'depasse' ? ` depuis ${x.to}` : `, jusqu’en ${x.to}`) : ''}`, x.status)}${memory ? li(STAR, memory, 'loved') : ''}${f && p.guide ? li(ic('plat', 18, 2), `${FOODS[f]} : accord donné pour ${x.entry!.name}${sharedList(x.entry!, p.w.color) ? ', toutes couleurs' : p.w.color ? ` ${p.w.color}` : ''}`) : ''}</ul>`;
 }
 const vial = (w: Wine) => flask(CAPSULE[w.color ?? 'inconnue']);
 const named = (w: Wine) => `<b>${h(title(w))}</b><small>${h([w.appellation, w.vintage].filter(Boolean).join(' · '))}</small>`;
@@ -242,9 +242,9 @@ function ideas() {
   const none = all.length ? 'Les bouteilles qui conviennent sont encore à garder.' : color || level ? 'Aucune bouteille ne correspond à vos filtres.' : 'Aucune bouteille de votre cave n’a cet accord dans le guide.';
   return `${sieve()}<section class="ideas"><div class="lead"><h2>${['Pas d’idée pour ce soir', 'Une idée', 'Deux idées', 'Trois idées'][top.length]}</h2>${all.filter(ready).length > 1 ? `<button id="luck">${ic('de', 22, 2)}Surprenez-moi</button>` : ''}</div>
     ${top.map(p => `<article class="idea">${vial(p.w)}<div>${named(p.w)}${why(p, food)}${pickButton(p.w, food)}</div></article>`).join('') || `<p>${none}</p>`}
-    ${top.length ? '<details><summary>Comment ces idées sont choisies</summary><p>D’abord les bouteilles à boire vite. Puis celles que vous aviez aimées. Puis celles dont la période finit le plus tôt. Un vin à garder n’est jamais proposé.</p><p>Sans plat choisi, les idées sont de couleurs différentes si possible. Garde et accords viennent du guide Hachette, votre avis vient du carnet.</p></details>' : ''}</section>
+    ${top.length ? '<details><summary>Comment ces idées sont choisies</summary><p>D’abord les bouteilles à boire vite. Puis celles que vous aviez aimées. Puis celles dont la période finit le plus tôt. Un vin à garder n’est jamais proposé.</p><p>Sans plat choisi, les idées sont de couleurs différentes si possible. La garde vient du guide Hachette. Les accords viennent du guide Hachette ou des sites officiels des vignobles, pour la couleur de votre vin. Votre avis vient du carnet.</p></details>' : ''}</section>
     ${URGENCY.map(s => ({ s, l: rest.filter(p => p.x.status === s) })).filter(g => g.l.length).map(({ s, l }) => `<section><h2>${ring(s)}${heads[s]}</h2><div class="rows">${l.map(p => row(p.w, food)).join('')}</div></section>`).join('')}
-    ${out ? `<p class="fine">${out > 1 ? `${out} vins de votre cave ne sont pas dans le guide : ils ne sont pas proposés ici.` : '1 vin de votre cave n’est pas dans le guide : il n’est pas proposé ici.'}</p>` : ''}`;
+    ${out ? `<p class="fine">${out > 1 ? `${out} vins de votre cave n’ont pas d’accord vérifié : ils ne sont pas proposés ici.` : '1 vin de votre cave n’a pas d’accord vérifié : il n’est pas proposé ici.'}</p>` : ''}`;
 }
 /** Bouteilles différentes du repas, avec les étapes qu'elles accompagnent. */
 function bottles() {
@@ -465,6 +465,14 @@ function band(x: Window, vintage: number | null) {
   return `<div class="band" role="img" aria-label="${h(`${windowText(x)}. Nous sommes en ${year}.`)}"><span class="now" style="${side}">${year}</span><div class="${t.endless ? 'endless' : ''}">${t.parts.map(p => `<i class="${p.status}" style="flex:${p.years}"></i>`).join('')}</div><span class="pin" style="left:${now}%"></span>
     ${last >= 28 ? `<span style="left:0">${t.start}</span>` : ''}${x.from !== null && at(x.from) >= 13 && at(x.from) <= last - 28 ? `<span style="left:${at(x.from)}%">${x.from}</span>` : ''}${x.to !== null ? `<span style="right:${100 - last}%">${x.to}</span>` : ''}</div>`;
 }
+/** Accords pour la couleur de ce vin, avec leurs sources. S'il n'y en a pas, dit pourquoi. */
+function meals(g: ReturnType<typeof findGuide>, w: Wine) {
+  if (!g) return '<p>Non renseigné</p>';
+  const { foods, sources, gap } = pairings(g, w.color), from = `${sources.length > 1 ? 'Sources' : 'Source'} : ${sources.map(s => `<a href="${h(s.url)}" target="_blank" rel="noopener noreferrer">${h(s.name)}</a>`).join(' ; ')}`;
+  if (gap === 'color') return '<p>Précisez le type de vin pour voir ses accords.</p>';
+  if (gap) return `<p>${gap === 'none' ? 'Non renseigné par la source.' : `Aucun accord vérifié pour ${w.color ? 'cette couleur' : 'ce vin'}.`}</p>${gap === 'source' ? `<p class="fine">Le guide ne dit pas quels plats vont avec ${w.color ? 'cette couleur' : 'chaque couleur'} : l’app préfère ne rien proposer. ${from}</p>` : ''}`;
+  return `<ul class="foods">${foods.map(f => `<li>${FOODS[f]}</li>`).join('')}</ul><p class="fine">${sharedList(g, w.color) ? 'Accords donnés pour toutes les couleurs de l’appellation. ' : ''}${from}</p>`;
+}
 /** `slot` : la bouteille touchée dans l'armoire. C'est elle qui sort, sans autre question. */
 function showWine(id: string, slot: string | null = null) {
   const w = cellar.wines.find(x => x.id === id); if (!w) return;
@@ -474,7 +482,7 @@ function showWine(id: string, slot: string | null = null) {
   const why = x.source === 'vous' ? 'Saisi par vous.' : x.source === 'guide' ? `Repère d’appellation. ${h(g!.note)} ${src}` : !g ? 'Cette appellation n’est pas dans le guide. Vous pouvez saisir vos propres dates.' : !w.color ? 'Précisez le type de vin pour obtenir un repère.' : !w.vintage && g.garde[w.color] ? 'Précisez le millésime pour obtenir un repère.' : `La source ne donne pas de garde pour ce type de vin. ${src}`;
   const d = sheet(`<div class="wall">${w.photo ? `<img class="photo" src="${h(w.photo)}" alt="Étiquette">` : ''}<h2>${h(title(w))}</h2><p>${dot(w.color)} ${h([w.appellation, w.vintage, w.color].filter(Boolean).join(' · '))}</p></div><div class="leaf">
     <section class="open ${x.status}"><h3>${ring(x.status)}${STATUS[x.status]}</h3>${x.status === 'inconnu' ? '' : `<p class="years">${h(windowText(x))}</p>${band(x, w.vintage)}`}<p class="fine">${why}</p></section>
-    <section><h3>Avec quoi</h3>${g?.foods.length ? `<ul class="foods">${g.foods.map(f => `<li>${FOODS[f]}</li>`).join('')}</ul><p class="fine">${mixedColors(g) ? 'Accords de l’appellation, toutes couleurs confondues. ' : ''}${src}</p>` : '<p>Non renseigné</p>'}${t ? `<p>Température de service : ${t}.</p>` : ''}</section>
+    <section><h3>Avec quoi</h3>${meals(g, w)}${t ? `<p>Température de service : ${t}.</p>` : ''}</section>
     <section><h3>Bouteilles</h3><p>${w.qty} en cave, ${w.slots.length} rangée${w.slots.length > 1 ? 's' : ''}.${w.price ? ` Payé ${h(w.price)} €.` : ''}</p>${w.notes ? `<p>${h(w.notes)}</p>` : ''}<p class="fine">${w.origin === 'scan' ? 'Lu sur l’étiquette et confirmé par vous.' : 'Saisi par vous.'} ${w.lwin ? `LWIN ${h(w.lwin)}.` : ''}</p></section>
     ${past.length ? `<section class="past"><h3>Vos avis</h3>${past.map(e => entry(e, true)).join('')}</section>` : ''}
     ${w.qty ? `<div class="do">${slot ? `<p class="fine">Bouteille touchée : ${h(where(slot))}.</p>` : ''}<button class="primary" id="open">${slot || w.qty === 1 ? 'J’ai ouvert cette bouteille' : 'J’ai ouvert une bouteille'}</button></div>` : ''}
