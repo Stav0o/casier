@@ -1,7 +1,8 @@
 import './style.css';
 import { firstFree, layoutRack, usage } from './cabinet';
 import { CAPSULE, Cellar3D } from './cellar3d';
-import { FOODS, STATUS, findGuide, guide, indexLwin, matchLwin, mixedColors, occupied, openBottle, pairings, resizeRack, slotKey, title, windowFor, windowText, type LwinIndex, type Status } from './logic';
+import { FOODS, STATUS, findGuide, guide, indexLwin, matchLwin, mixedColors, occupied, pairings, resizeRack, slotKey, title, windowFor, windowText, type LwinIndex, type Status } from './logic';
+import { conflicts, findSame, groupSlots, mergeInto, openBottle, placeAll, putBack, unplace, type Exit } from './moves';
 import { listModels, readLabel, shrink } from './scan';
 import { firebaseConfig } from './firebase-config';
 import { adopt } from './sync';
@@ -21,6 +22,8 @@ let view: View = 'cave', placing: string | null = null, highlight: string | null
 let scene: Cellar3D | null = null;
 /** Vue Cave : casier cadré (null = tous), porte ouverte, repère mis en valeur, dernier vin visé. */
 let focus: string | null = null, door = false, mark: 'boire' | 'vite' | null = null, aimed = '';
+/** Dernière place touchée pour ranger : le reste du carton continue à partir d'elle. */
+let touched: string | null = null;
 const year = new Date().getFullYear();
 const today = () => new Date().toLocaleDateString('sv');
 const h = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -29,9 +32,11 @@ const newId = () => crypto.randomUUID();
 const save = async () => { if (session) { session.save(); return; } try { await saveCellar(cellar); } catch { toast('Enregistrement impossible : la mémoire de l’appareil est peut-être pleine.'); } };
 const stock = () => cellar.wines.filter(w => w.qty > 0);
 
-function toast(t: string) {
+/** Message bref. Avec `undo`, il reste plus longtemps et propose « Annuler ». */
+function toast(t: string, undo?: () => void) {
   document.querySelector('.toast')?.remove();
-  const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 5000);
+  const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.innerHTML = `<span>${h(t)}</span>${undo ? '<button>Annuler</button>' : ''}`; document.body.append(d); setTimeout(() => d.remove(), undo ? 10000 : 5000);
+  if (undo) $('button', d).onclick = () => { d.remove(); undo(); };
 }
 function sheet(html: string, cls = '') {
   const d = document.createElement('dialog'); d.className = `sheet ${cls}`; d.innerHTML = `<button class="close" aria-label="Fermer">Fermer</button>${html}`;
@@ -64,11 +69,13 @@ function render() {
 
 const many = (n: number, one: string, more = one + 's') => `${n} ${n > 1 ? more : one}`;
 const RANGS = (depth: number) => (depth === 1 ? ['Devant'] : depth === 2 ? ['Devant', 'Au fond'] : ['Devant', ...Array.from({ length: depth - 2 }, (_, i) => (depth === 3 ? 'Au milieu' : `Rang ${i + 2}`)), 'Au fond']);
-/** Emplacement en toutes lettres, compté depuis le haut à gauche. */
-function where(slot: string) {
-  const [id, col, row, d] = slot.split(':'), r = cellar.racks.find(x => x.id === id); if (!r) return '';
-  return `${cellar.racks.length > 1 ? `${r.name}, ` : ''}rangée ${+row! + 1}, place ${+col! + 1}${r.depth > 1 ? `, ${RANGS(r.depth)[+d!]!.toLowerCase()}` : ''}`;
+/** Rangée en toutes lettres, comptée depuis le haut. */
+function line(id: string, row: number, depth: number, place = '') {
+  const r = cellar.racks.find(x => x.id === id); if (!r) return '';
+  return `${cellar.racks.length > 1 ? `${r.name}, ` : ''}rangée ${row + 1}${place}${r.depth > 1 ? `, ${RANGS(r.depth)[depth]!.toLowerCase()}` : ''}`;
 }
+/** Emplacement en toutes lettres, compté depuis le haut à gauche. */
+function where(slot: string) { const [id, col, row, d] = slot.split(':'); return line(id!, +row!, +d!, `, place ${+col! + 1}`); }
 /** Amène sous les yeux le vin cherché, ou une place libre pour le vin à ranger. */
 function aim() {
   const key = placing ? `ranger ${placing}` : highlight ? `voir ${highlight}` : '', seen = cellar.racks.filter(r => !focus || r.id === focus), taken = occupied(cellar);
@@ -92,14 +99,14 @@ function cave() {
   aim();
   const m = $('main'), n = stock().reduce((a, w) => a + w.qty, 0), racks = cellar.racks, seen = racks.filter(r => !focus || r.id === focus), depth = Math.max(...seen.map(r => r.depth), 1);
   layer = Math.min(layer, depth - 1);
-  const p = placing ? cellar.wines.find(w => w.id === placing) : null, left = p ? p.qty - p.slots.length : 0, hl = !p && highlight ? cellar.wines.find(w => w.id === highlight)! : null;
+  const p = placing ? cellar.wines.find(w => w.id === placing) : null, left = p ? p.qty - p.slots.length : 0, after = p && touched && p.slots.includes(touched) ? touched : null, hl = !p && highlight ? cellar.wines.find(w => w.id === highlight)! : null;
   const loose = stock().filter(w => w.qty > w.slots.length), sizes = racks.map(r => ({ r, ...usage(cellar, r) })), free = sizes.reduce((a, x) => a + x.total - x.used, 0);
   const flat = list && !p, only = seen.length === 1 ? seen[0]! : null;
   const marks = (['boire', 'vite'] as const).map(s => ({ s, n: cellar.wines.reduce((a, w) => a + (windowFor(w, year).status === s ? w.slots.length : 0), 0) })).filter(x => x.n);
   if (mark && !marks.some(x => x.s === mark)) mark = null;
   const head = p
-    ? `<div class="what"><h1>Où ranger ${h(title(p))} ?</h1><p>${free ? `Touchez une place verte. Encore ${many(left, 'bouteille')}.` : 'Toutes les places sont prises. Agrandissez un casier ou rangez plus tard.'}</p></div>
-      <div class="acts">${free ? '<button id="auto">Première place libre</button>' : only ? '<button id="tune">Régler le casier</button>' : ''}<button id="stop">Ranger plus tard</button></div>`
+    ? `<div class="what"><h1>Où ranger ${h(title(p))} ?</h1><p>${free ? `Touchez une place verte${left > 1 ? ', ou rangez tout' : ''}. Encore ${many(left, 'bouteille')}.` : 'Toutes les places sont prises. Agrandissez un casier ou rangez plus tard.'}</p></div>
+      <div class="acts">${free ? (left > 1 ? `<button id="rest" class="primary">${free < left ? `Ranger ${many(free, 'bouteille')} sur ${left}` : after ? `Ranger les ${left} autres` : `Ranger les ${left} bouteilles`}</button>` : '<button id="auto">Première place libre</button>') : only ? '<button id="tune">Régler le casier</button>' : ''}<button id="stop">Ranger plus tard</button></div>`
     : hl ? `<div class="what"><h1>${h(title(hl))}</h1><p>${h(hl.slots.slice(0, 2).map(where).filter(Boolean).join(' ; '))}${hl.slots.length > 2 ? ` et ${many(hl.slots.length - 2, 'autre')}` : ''}</p></div><button id="all">Tout afficher</button>`
     : `<div class="what"><h1>${n ? many(n, 'bouteille') : 'Votre cave est vide'}</h1><p>${n ? (free ? many(free, 'place libre', 'places libres') : 'Aucune place libre') : 'Scannez une première étiquette pour commencer.'}</p></div>
       ${n ? `<div class="seg" role="group" aria-label="Affichage"><button id="toggle" aria-pressed="${!list}">Cave</button><button id="aslist" aria-pressed="${list}">Liste</button></div>` : ''}`;
@@ -115,6 +122,7 @@ function cave() {
   on('#toggle', () => { list = false; render(); }); on('#aslist', () => { list = true; mark = null; render(); });
   on('#stop', () => { placing = null; render(); }); on('#all', () => { highlight = null; render(); });
   on('#auto', () => { const f = firstFree(cellar, seen) ?? firstFree(cellar); if (f) { layer = f.depth; if (focus) focus = f.rack.id; void pick(f.slot, null); } });
+  on('#rest', () => void fillUp(p!, seen, after));
   on('#door', () => { door = !door; render(); }); on('#center', () => scene?.frame(true)); on('#tune', () => rack(only!));
   on('#first', () => { view = 'scan'; render(); });
   each('[data-focus]', b => { focus = b.dataset.focus || null; render(); }); each('[data-layer]', b => { layer = +b.dataset.layer!; render(); });
@@ -129,14 +137,42 @@ function cave() {
     scene.onMove = moved => { const b = document.querySelector<HTMLElement>('#center'); if (b) b.hidden = !moved; };
     scene.onRestore = () => { scene?.dispose(); scene = null; if (view === 'cave') render(); };
     $('#center').hidden = !scene.moved; show();
-  } catch { scene?.dispose(); scene = null; $('#three').innerHTML = `<p>La vue 3D n’est pas disponible sur cet appareil. ${p ? 'Utilisez « Première place libre ».' : 'Utilisez la liste.'}</p>`; }
+  } catch { scene?.dispose(); scene = null; $('#three').innerHTML = `<p>La vue 3D n’est pas disponible sur cet appareil. ${p ? `Utilisez le bouton « ${left > 1 ? 'Ranger' : 'Première place libre'} ».` : 'Utilisez la liste.'}</p>`; }
 }
 async function pick(slot: string, w: Wine | null) {
-  if (!placing) { if (w) showWine(w.id); return; }
+  if (!placing) { if (w) showWine(w.id, slot); return; }
   const p = cellar.wines.find(x => x.id === placing);
   if (!p || w || occupied(cellar).has(slot)) { toast('Cette place est déjà prise.'); return; }
-  p.slots.push(slot); if (p.slots.length >= p.qty) { placing = null; toast(p.qty > 1 ? 'Toutes les bouteilles sont rangées.' : 'Bouteille rangée.'); }
+  p.slots.push(slot); touched = slot; if (p.slots.length >= p.qty) { placing = null; toast(p.qty > 1 ? 'Toutes les bouteilles sont rangées.' : 'Bouteille rangée.'); }
   await save(); render();
+}
+/** Range d'un coup toutes les bouteilles en attente, ou celles qui tiennent. */
+async function fillUp(p: Wine, seen: Rack[], after: string | null) {
+  const slots = placeAll(cellar, p.id, { racks: seen, depth: layer, after }); if (!slots.length) return;
+  const left = p.qty - p.slots.length, [id, , , d] = slots[0]!.split(':'), rows = groupSlots(slots, cellar.racks);
+  layer = +d!; if (focus) focus = rows.every(g => g.rack === id) ? id! : null;
+  if (!left) placing = null;
+  await save(); render();
+  const at = rows.length === 1 ? ` : ${line(id!, rows[0]!.row, +d!)}` : '';
+  toast(left ? `${many(slots.length, 'bouteille rangée', 'bouteilles rangées')}. ${left > 1 ? `Les ${left} autres restent` : 'La dernière reste'} dans « À ranger ».` : `${many(slots.length, 'bouteille rangée', 'bouteilles rangées')}${at}.`,
+    async () => { unplace(cellar, p.id, slots); if (cellar.wines.some(w => w.id === p.id)) { placing = p.id; view = 'cave'; } await save(); render(); });
+}
+/** Sort une bouteille précise, puis laisse le temps d'annuler. */
+async function take(w: Wine, slot: string | null) {
+  const x = openBottle(cellar, w.id, today(), slot);
+  if (!x) { render(); toast('Cette bouteille n’est plus à cet endroit. Rien n’a été changé.'); return; }
+  await save(); render(); toast(`Bouteille sortie${slot ? ` : ${where(slot)}` : ''}.`, () => void restore(x));
+}
+async function restore(x: Exit) {
+  const r = putBack(cellar, x); if (r === 'ok' || r === 'a-ranger') await save(); render();
+  toast(r === 'ok' ? `C’est annulé. La bouteille est de retour${x.slot ? ` : ${where(x.slot)}` : ''}.` : r === 'a-ranger' ? 'C’est annulé. Sa place n’est plus libre : la bouteille est dans « À ranger ».'
+    : r === 'supprime' ? 'Impossible d’annuler : ce vin a été supprimé de la cave.' : 'Cette sortie n’est plus dans l’historique. Rien n’a été changé.');
+}
+/** Demande quelle bouteille sort, seulement s'il y a un choix à faire. */
+function choose(w: Wine) {
+  const loose = w.qty > w.slots.length; if (w.slots.length + +loose < 2) { void take(w, w.slots[0] ?? null); return; }
+  const d = sheet(`<h2>Laquelle sortez-vous ?</h2><p>${dot(w.color)} ${h([title(w), w.vintage].filter(Boolean).join(' · '))}</p>${groupSlots(w.slots, cellar.racks).map(g => { const t = line(g.rack, g.row, g.depth); return `<section class="spots"><h3>${h(t[0]?.toUpperCase() + t.slice(1))}</h3><div class="chips">${g.cols.map(c => `<button data-slot="${h(slotKey(g.rack, c, g.row, g.depth))}" aria-label="${h(where(slotKey(g.rack, c, g.row, g.depth)))}">Place ${c + 1}</button>`).join('')}</div></section>`; }).join('')}${loose ? '<button data-slot="">Une bouteille pas encore rangée</button>' : ''}`);
+  d.querySelectorAll<HTMLElement>('[data-slot]').forEach(b => (b.onclick = () => { d.close(); void take(w, b.dataset.slot || null); }));
 }
 
 function boire() {
@@ -199,12 +235,34 @@ function edit(w: Wine, isNew: boolean) {
     if (!val('producer') && !val('cuvee') && !val('appellation')) { err.textContent = 'Indiquez au moins un domaine, une cuvée ou une appellation.'; return; }
     if (num('from') && num('to') && num('from')! > num('to')!) { err.textContent = 'La première année doit précéder la dernière.'; return; }
     Object.assign(w, { producer: val('producer'), cuvee: val('cuvee'), appellation: val('appellation'), vintage: num('vintage'), color: (val('color') || null) as Color | null, qty: num('qty') ?? 1, price: val('price'), notes: val('notes'), from: num('from'), to: num('to'), lwin: code });
-    w.slots = w.slots.slice(0, w.qty); if (isNew) cellar.wines.push(w); await save(); d.close();
+    if (isNew) { const same = findSame(cellar, w); if (same.length) { already(w, same, () => { d.close(); void create(); }, () => d.close()); return; } }
+    d.close(); await create();
+  };
+  const create = async () => {
+    w.slots = w.slots.slice(0, w.qty); if (isNew) cellar.wines.push(w); await save();
     if (w.qty > w.slots.length) placing = w.id; if (isNew) { list = false; view = 'cave'; highlight = null; } else if (view !== 'cave') placing = null; render();
   };
 }
+/** Le même vin est déjà connu : proposer sa fiche. Fermer cet écran ramène à la saisie. */
+function already(n: Wine, same: Wine[], create: () => void, done: () => void) {
+  const stocked = same.some(w => w.qty > 0), radio = (i: number, k: string, legend: string, old: string, now: string, take: boolean) => `<fieldset><legend>${legend}</legend><label class="pick"><input type="radio" name="${k}${i}" value="" ${take ? '' : 'checked'}>Garder ${h(old)}</label><label class="pick"><input type="radio" name="${k}${i}" value="1" ${take ? 'checked' : ''}>Mettre ${h(now)}</label></fieldset>`;
+  const euro = (s: string) => `${s.replace(/\s*€\s*$/, '')} €`, span = (w: Wine) => windowText({ ...windowFor(w, year), from: w.from, to: w.to, young: false }).toLowerCase();
+  const d = sheet(`<h2>${stocked ? 'Vous avez déjà ce vin' : 'Vous avez déjà eu ce vin'}</h2>${same.map((w, i) => {
+    const x = conflicts(w, n), places = groupSlots(w.slots, cellar.racks).slice(0, 2).map(g => line(g.rack, g.row, g.depth)).join(' et ');
+    return `<section class="known"><p><b>${h(title(w))}</b><br>${dot(w.color)} ${h([w.appellation, w.vintage, w.color, w.format].filter(Boolean).join(' · '))}</p><p class="fine">${w.qty ? `${w.qty} en cave${places ? `, ${h(places)}` : ''}.` : 'Plus aucune bouteille en cave.'}${w.price ? ` Payé ${h(euro(w.price))}.` : ''}</p>
+      ${x.price ? radio(i, 'price', 'Prix payé', euro(w.price), euro(n.price), !w.qty) : ''}${x.dates ? radio(i, 'dates', 'Vos dates d’ouverture', span(w), span(n), !w.qty) : ''}
+      <button class="primary" data-join="${i}">${w.qty ? `Ajouter ${many(n.qty, 'bouteille')} : ${w.qty + n.qty} en tout` : `Reprendre cette fiche avec ${many(n.qty, 'bouteille')}`}</button></section>`; }).join('')}<button id="apart">Créer une fiche séparée</button>`);
+  $('#apart', d).onclick = () => { d.close(); create(); };
+  d.querySelectorAll<HTMLElement>('[data-join]').forEach(b => (b.onclick = async () => {
+    const i = +b.dataset.join!, w = same[i]!, on = (k: string) => !!d.querySelector<HTMLInputElement>(`[name=${k}${i}]:checked`)?.value;
+    if (!cellar.wines.includes(w)) { d.close(); toast('Cette fiche vient d’être supprimée. Confirmez à nouveau.'); return; }
+    mergeInto(w, n, { price: on('price'), dates: on('dates') }); d.close(); done(); await save();
+    placing = w.id; list = false; view = 'cave'; highlight = null; mark = null; render(); toast(`${many(n.qty, 'bouteille ajoutée', 'bouteilles ajoutées')} : ${w.qty} en cave.`);
+  }));
+}
 
-function showWine(id: string) {
+/** `slot` : la bouteille touchée dans l'armoire. C'est elle qui sort, sans autre question. */
+function showWine(id: string, slot: string | null = null) {
   const w = cellar.wines.find(x => x.id === id); if (!w) return;
   const x = windowFor(w, year), g = findGuide(w.appellation), t = g?.temp[w.color === 'moelleux' || w.color === 'effervescent' ? 'blanc' : w.color ?? ''];
   const src = g ? `<a href="${h(g.url)}" target="_blank" rel="noopener noreferrer">Source : Hachette Vins, ${h(g.name)}</a>` : '';
@@ -213,9 +271,9 @@ function showWine(id: string) {
     <section class="open ${x.status}"><h3>${STATUS[x.status]}</h3><p class="years">${h(windowText(x))}</p><p class="fine">${why}</p></section>
     <section><h3>Avec quoi</h3>${g?.foods.length ? `<p>${g.foods.map(f => FOODS[f]).join(', ')}.</p><p class="fine">${mixedColors(g) ? 'Accords de l’appellation, toutes couleurs confondues. ' : ''}${src}</p>` : '<p>Non renseigné</p>'}${t ? `<p>Servir ${t[0] === t[1] ? `à ${t[0]}` : `entre ${t[0]} et ${t[1]}`} °C.</p>` : ''}</section>
     <section><h3>Bouteilles</h3><p>${w.qty} en cave, ${w.slots.length} rangée${w.slots.length > 1 ? 's' : ''}.${w.price ? ` Payé ${h(w.price)} €.` : ''}</p>${w.notes ? `<p>${h(w.notes)}</p>` : ''}<p class="fine">${w.origin === 'scan' ? 'Lu sur l’étiquette et confirmé par vous.' : 'Saisi par vous.'} ${w.lwin ? `LWIN ${h(w.lwin)}.` : ''}</p></section>
-    <div class="actions">${w.qty ? '<button class="primary" id="open">J’ai ouvert cette bouteille</button>' : ''}${w.slots.length ? '<button id="where">Voir dans la cave</button><button id="move">Déplacer</button>' : ''}<button id="edit">Modifier</button><button id="del" class="danger">Supprimer</button></div>`);
+    <div class="actions">${w.qty ? `${slot ? `<p class="fine">Bouteille touchée : ${h(where(slot))}.</p>` : ''}<button class="primary" id="open">${slot || w.qty === 1 ? 'J’ai ouvert cette bouteille' : 'J’ai ouvert une bouteille'}</button>` : ''}${w.slots.length ? '<button id="where">Voir dans la cave</button><button id="move">Déplacer</button>' : ''}<button id="edit">Modifier</button><button id="del" class="danger">Supprimer</button></div>`);
   const on = (s: string, f: () => void) => d.querySelector(s)?.addEventListener('click', () => { d.close(); f(); });
-  on('#open', async () => { openBottle(cellar, w.id, today()); await save(); render(); toast('Bouteille retirée de la cave.'); });
+  on('#open', () => { if (slot) void take(w, slot); else choose(w); });
   on('#where', () => { highlight = w.id; mark = null; view = 'cave'; list = false; render(); });
   on('#move', () => { w.slots = []; placing = w.id; view = 'cave'; list = false; void save(); render(); });
   on('#edit', () => edit(w, false));

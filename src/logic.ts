@@ -20,7 +20,7 @@ export const norm = (s: string) =>
   s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe')
     .replace(/\bst\b/g, 'saint').replace(/\bste\b/g, 'sainte').replace(/[^a-z0-9]+/g, ' ').trim();
 
-const cleanAppellation = (s: string) =>
+export const cleanAppellation = (s: string) =>
   norm(s).replace(/\b(appellation|origine|protegee|controlee|aoc|aop|d)\b/g, ' ')
     .replace(/\b1er cru\b/g, 'premier cru').replace(/\s+/g, ' ').trim();
 const byName = new Map(guide.map(g => [cleanAppellation(g.name), g]));
@@ -102,11 +102,4 @@ export function resizeRack(c: Cellar, rack: Rack): void {
     const [id, col, row, d] = s.split(':');
     return id !== rack.id || (+col! < rack.cols && +row! < rack.rows && +d! < rack.depth);
   });
-}
-export function openBottle(c: Cellar, id: string, date: string, note = ''): void {
-  const w = c.wines.find(x => x.id === id);
-  if (!w || w.qty < 1) return;
-  if (w.slots.length >= w.qty) w.slots.pop();
-  w.qty--;
-  c.opened.unshift({ wineId: id, title: `${title(w)}${w.vintage ? ' ' + w.vintage : ''}`, date, note });
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { FOODS, findGuide, guide, indexLwin, matchLwin, openBottle, resizeRack, windowFor, windowText } from '../src/logic';
+import { FOODS, findGuide, guide, indexLwin, matchLwin, resizeRack, windowFor, windowText } from '../src/logic';
+import { openBottle } from '../src/moves';
 import { lwinDetail } from '../src/lwin-fr';
 import { emptyCellar, exportCellar, parseBackup } from '../src/store';
 import { parseLabel, readLabel } from '../src/scan';
@@ -53,7 +54,7 @@ describe('garde', () => {
   it('chaque fiche a une source', () => { for (const g of guide) expect(g.url).toMatch(/^https:\/\/www\.hachette-vins\.com\/.+\/\d+\/[a-z-]+$/); });
 });
 describe('cave', () => {
-  it('ouvre une bouteille', () => { const c = emptyCellar(); c.wines = [wine({ slots: ['a:0:0:0', 'a:1:0:0'] })]; openBottle(c, 'w', '2026-12-25'); expect([c.wines[0]!.qty, c.wines[0]!.slots.length, c.opened.length]).toEqual([1, 1, 1]); });
+  it('ouvre une bouteille', () => { const c = emptyCellar(); c.wines = [wine({ slots: ['a:0:0:0', 'a:1:0:0'] })]; openBottle(c, 'w', '2026-12-25', 'a:1:0:0'); expect([c.wines[0]!.qty, c.wines[0]!.slots.length, c.opened.length]).toEqual([1, 1, 1]); });
   it('réduire un casier ne perd pas la bouteille', () => { const c = emptyCellar(); c.wines = [wine({ slots: ['a:5:4:0', 'a:0:0:0'] })]; resizeRack(c, { id: 'a', name: 'A', cols: 3, rows: 3, depth: 1 }); expect([c.wines[0]!.qty, c.wines[0]!.slots]).toEqual([2, ['a:0:0:0']]); });
   it('sauvegarde et restaure', () => { const c = emptyCellar(); c.wines = [wine()]; expect(parseBackup(exportCellar(c))).toEqual(c); expect(() => parseBackup('{"a":1}')).toThrow(); expect(() => parseBackup('x')).toThrow(); });
 });
