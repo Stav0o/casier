@@ -3,18 +3,35 @@ service cloud.firestore {
   match /databases/{db}/documents {
     function own(uid) { return request.auth != null && request.auth.uid == uid; }
     function str(v, n) { return v is string && v.size() <= n; }
-    function year(v) { return v == null || v is int; }
+    function year(v) { return v == null || (v is int && v >= 1800 && v <= 2300); }
+    // Photo intégrée à la fiche, jamais une adresse extérieure.
+    function photo(v) { return str(v, 250000) && (v == '' || v.matches('^data:image/(?s:.*)$')); }
+    // Exactement ces cinq champs. L'addition refuse tout ce qui n'est pas deux textes, puis trois nombres.
+    function rack(r) { return r.size() == 5 && (r.id + r.name).size() <= 200 && r.cols + r.rows + r.depth <= 90; }
+    // Pas de boucle dans les règles : les casiers sont vérifiés un par un, le dernier compris.
+    // 20 au plus (`RACKS_MAX` dans src/store.ts) : Firebase s'arrête à 1000 calculs par demande, dépassés vers 26 casiers.
+    function racks(l) {
+      let n = l.size();
+      return l is list && n <= 20
+        && (n <= 0 || rack(l[0])) && (n <= 1 || rack(l[1])) && (n <= 2 || rack(l[2])) && (n <= 3 || rack(l[3]))
+        && (n <= 4 || rack(l[4])) && (n <= 5 || rack(l[5])) && (n <= 6 || rack(l[6])) && (n <= 7 || rack(l[7]))
+        && (n <= 8 || rack(l[8])) && (n <= 9 || rack(l[9])) && (n <= 10 || rack(l[10])) && (n <= 11 || rack(l[11]))
+        && (n <= 12 || rack(l[12])) && (n <= 13 || rack(l[13])) && (n <= 14 || rack(l[14])) && (n <= 15 || rack(l[15]))
+        && (n <= 16 || rack(l[16])) && (n <= 17 || rack(l[17])) && (n <= 18 || rack(l[18])) && (n <= 19 || rack(l[19]));
+    }
+    // Une place s'écrit « casier:colonne:rangée:profondeur », soit 45 caractères au plus.
+    function slots(l) { return l is list && l.size() <= 999 && l.join('').size() <= 60000; }
 
     function validHome(d) {
-      return d.keys().hasOnly(['racks', 'lastBackup']) && d.racks is list && d.racks.size() <= 30 && str(d.lastBackup, 20);
+      return d.keys().hasOnly(['racks', 'lastBackup']) && racks(d.racks) && str(d.lastBackup, 20);
     }
     function validWine(d, id) {
       return d.keys().hasOnly(['id', 'producer', 'cuvee', 'appellation', 'vintage', 'color', 'alcohol', 'format', 'qty', 'slots',
                                'notes', 'price', 'photo', 'lwin', 'origin', 'from', 'to', 'addedAt'])
         && d.id == id && str(d.producer, 300) && str(d.cuvee, 300) && str(d.appellation, 300)
         && year(d.vintage) && (d.color == null || str(d.color, 20)) && str(d.alcohol, 120) && str(d.format, 120)
-        && d.qty is int && d.qty >= 0 && d.qty <= 999 && d.slots is list && d.slots.size() <= 999
-        && str(d.notes, 5000) && str(d.price, 40) && str(d.photo, 250000) && str(d.lwin, 40)
+        && d.qty is int && d.qty >= 0 && d.qty <= 999 && slots(d.slots)
+        && str(d.notes, 5000) && str(d.price, 40) && photo(d.photo) && str(d.lwin, 40)
         && d.origin in ['scan', 'manuel'] && year(d.from) && year(d.to) && str(d.addedAt, 40);
     }
     function validOpened(d, id) {
@@ -24,7 +41,7 @@ service cloud.firestore {
     function validTasting(d, id) {
       return d.keys().hasOnly(['id', 'wineId', 'title', 'date', 'stars', 'text', 'photo', 'again', 'at', 'food', 'dish'])
         && d.id == id && str(d.wineId, 100) && str(d.title, 700) && str(d.date, 40)
-        && d.stars is int && d.stars >= 0 && d.stars <= 5 && str(d.text, 2000) && str(d.photo, 250000)
+        && d.stars is int && d.stars >= 0 && d.stars <= 5 && str(d.text, 2000) && photo(d.photo)
         && (d.again == null || d.again is bool) && d.at is int
         && str(d.get('food', ''), 40) && str(d.get('dish', ''), 200);
     }

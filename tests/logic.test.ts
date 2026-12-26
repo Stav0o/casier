@@ -75,6 +75,29 @@ describe('sauvegarde piégée', () => {
     }
   });
 });
+describe('sauvegarde piégée : valeurs extrêmes', () => {
+  const file = (o: object) => JSON.stringify({ app: 'casier', ...emptyCellar(), ...o });
+  it('refuse une année ou une quantité hors de portée', () => {
+    for (const bad of [{ to: 9e15 }, { from: -5 }, { vintage: 99999 }, { qty: 1000 }]) expect(() => parseBackup(file({ wines: [{ ...wine(), ...bad }] }))).toThrow();
+    expect(parseBackup(file({ wines: [wine({ from: 1850, to: 2200 })] })).wines).toHaveLength(1);
+  });
+  it('refuse plus de 20 casiers, et ne garde que les champs connus', () => {
+    const r = { id: 'a', name: 'A', cols: 6, rows: 5, depth: 1 };
+    expect(() => parseBackup(file({ racks: Array.from({ length: 21 }, (_, i) => ({ ...r, id: `${i}` })) }))).toThrow();
+    expect(parseBackup(file({ racks: [{ ...r, x: 1 }] })).racks).toEqual([r]);
+  });
+  it('une place hors du casier remet la bouteille à ranger', () => {
+    const c = parseBackup(file({ wines: [wine({ qty: 6, slots: ['a:0:0:0', 'a:0:0:9', 'a:6:0:0', 'zz:0:0:0', 'a:-1:0:0', 'a'] })] }));
+    expect(c.wines[0]!.slots).toEqual(['a:0:0:0']); expect(c.wines[0]!.qty).toBe(6);
+  });
+  it('retire un plat inconnu sans perdre la note', () => {
+    const t = { id: 'o', wineId: 'w', title: 'X', date: '2026-12-01', stars: 3, text: 'Bon', photo: '', again: null, at: 1 };
+    const [a, b] = parseBackup(file({ tastings: [{ ...t, food: 'constructor' }, { ...t, id: 'p', food: 'boeuf' }] })).tastings;
+    expect(a).toEqual(t); expect(b!.food).toBe('boeuf');
+  });
+  it('un nom interne de JavaScript n’est pas un plat', () => { for (const k of ['constructor', 'toString', '__proto__']) expect(FOODS[k]).toBeUndefined(); });
+  it('ne dessine pas une frise démesurée', () => { const w = wine({ from: 2000, to: 9e15 }); expect(timeline(windowFor(w, 2026), 2015, 2026)).toBeNull(); });
+});
 describe('scan', () => {
   it('nettoie la réponse', () => { const l = parseLabel('{"producer":"X","cuvee":"","appellation":"Chablis","vintage":0,"color":"inconnue"}'); expect([l.vintage, l.color]).toEqual([null, null]); expect(parseLabel('{"producer":"X","vintage":2090}', 2026).vintage).toBeNull(); expect(() => parseLabel('oops')).toThrow(); expect(() => parseLabel('{}')).toThrow(); });
   it('envoie la clé en en-tête, jamais dans l’URL', async () => {

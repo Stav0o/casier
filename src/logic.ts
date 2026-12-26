@@ -13,13 +13,14 @@ export interface GuideEntry {
 export interface Source { name: string; url: string }
 export const guide = guideData as unknown as GuideEntry[];
 
-export const FOODS: Record<string, string> = {
+/** Sans prototype : un plat inconnu, même nommé « constructor », donne `undefined`. */
+export const FOODS: Record<string, string> = Object.assign(Object.create(null), {
   boeuf: 'Bœuf et viandes rouges', agneau: 'Agneau', porc: 'Porc et jambon', volaille: 'Volaille',
   'viande-blanche': 'Veau et viandes blanches', gibier: 'Gibier', 'plats-mijotes': 'Plats mijotés',
   grillades: 'Grillades', poisson: 'Poisson', 'fruits-de-mer': 'Fruits de mer', charcuterie: 'Charcuterie',
   'foie-gras': 'Foie gras', champignons: 'Champignons et truffe', fromage: 'Fromage', dessert: 'Desserts',
   'cuisine-epicee': 'Cuisine épicée', aperitif: 'Apéritif',
-};
+});
 
 export const norm = (s: string) =>
   s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe')
@@ -74,6 +75,7 @@ export function timeline(x: Window, vintage: number | null, year: number): { sta
   if (x.from === null && x.to === null) return null;
   const known = [x.from, x.to, year].filter(n => n !== null), endless = x.to === null;
   const start = Math.min(vintage ?? year, ...known), end = Math.max(...known) + (endless ? 5 : 0), parts: { status: Status; years: number }[] = [];
+  if (end - start > 1000) return null; // Années impossibles : ne pas figer l'app.
   for (let y = start; y <= end; y++) { const status = statusFor(x.from, x.to, y), last = parts.at(-1); if (last?.status === status) last.years++; else parts.push({ status, years: 1 }); }
   return { start, end, endless, parts };
 }

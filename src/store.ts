@@ -1,5 +1,6 @@
 import { del, get, set, update } from 'idb-keyval';
-import { COLORS, type Cellar, type Color, type LwinRow, type Tasting } from './types';
+import { FOODS } from './logic';
+import { COLORS, type Cellar, type Color, type LwinRow, type Rack, type Tasting, type Wine } from './types';
 
 export const emptyCellar = (): Cellar => ({
   version: 1, racks: [{ id: 'a', name: 'Casier A', cols: 6, rows: 5, depth: 1 }], wines: [], opened: [], tastings: [], lastBackup: '',
@@ -58,16 +59,29 @@ export const validWine = (w: unknown) => rec(w) && TEXT.every(k => typeof w[k] =
   && (w.color === null || COLORS.includes(w.color as Color)) && (w.origin === 'scan' || w.origin === 'manuel')
   && Number.isInteger(w.qty) && (w.qty as number) >= 0 && Array.isArray(w.slots) && w.slots.every(s => typeof s === 'string')
   && photo(w.photo);
+/** Mêmes limites que `firestore.rules` : une sauvegarde acceptée ici doit pouvoir partir dans le compte. */
+export const RACKS_MAX = 20;
+const plausible = (y: number | null) => y === null || (y >= 1800 && y <= 2300);
+const sane = (w: Wine) => w.qty <= 999 && [w.vintage, w.from, w.to].every(plausible);
+/** La place existe-t-elle dans un des casiers ? */
+function fits(slot: string, racks: Rack[]) {
+  const [id, ...at] = slot.split(':'), r = racks.find(x => x.id === id); if (!r || at.length !== 3 || !at.every(n => /^\d+$/.test(n))) return false;
+  return +at[0]! < r.cols && +at[1]! < r.rows && +at[2]! < r.depth;
+}
 export function parseBackup(text: string): Cellar {
   let d: unknown;
   try { d = JSON.parse(text); } catch { throw new Error('Ce fichier n’est pas une sauvegarde lisible.'); }
   const ok = rec(d) && d.app === 'casier' && d.version === 1 && Array.isArray(d.racks) && Array.isArray(d.wines) && Array.isArray(d.opened)
-    && d.racks.every(validRack)
-    && typeof d.lastBackup === 'string' && d.wines.every(validWine)
+    && d.racks.length <= RACKS_MAX && d.racks.every(validRack)
+    && typeof d.lastBackup === 'string' && d.wines.every(validWine) && (d.wines as Wine[]).every(sane)
     && d.opened.every(validOpened) && (d.tastings === undefined || (Array.isArray(d.tastings) && d.tastings.every(validTasting)));
   if (!ok) throw new Error('Ce fichier ne vient pas de Casier ou il est abîmé.');
   const { app: _app, ...c } = d as unknown as Cellar & { app: string };
-  return { ...c, tastings: c.tastings ?? [] };
+  const racks = c.racks.map(({ id, name, cols, rows, depth }) => ({ id, name, cols, rows, depth }));
+  // Une place hors des casiers remet la bouteille « à ranger ». Un plat inconnu est retiré, la note reste.
+  const wines = c.wines.map(w => ({ ...w, slots: w.slots.filter(s => fits(s, racks)) }));
+  const tastings = (c.tastings ?? []).map(({ food, ...t }) => (food && FOODS[food] ? { ...t, food } : t));
+  return { ...c, racks, wines, tastings };
 }
 export function parseLwin(text: string): LwinRow[] {
   let d: unknown;

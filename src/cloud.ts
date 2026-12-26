@@ -58,13 +58,16 @@ const MESSAGES: Record<string, string> = {
   'casier/pas-efface': 'La cave du compte précédent n’est pas encore effacée. Fermez les autres onglets de Casier, puis réessayez.',
   'casier/deja-connecte': 'Un compte est déjà connecté sur cet appareil. Fermez puis rouvrez Casier pour le retrouver.',
   'auth/user-disabled': 'Ce compte est désactivé.',
+  'casier/inscriptions-fermees': 'Les inscriptions sont fermées pour le moment. Demandez à la personne qui gère Casier de les rouvrir.',
 };
 export const explain = (e: unknown) => MESSAGES[(e as { code?: string })?.code ?? ''] ?? 'L’opération a échoué. Réessayez dans un instant.';
 
 const own = (u: User) => { localStorage.setItem(OWNER, u.uid); return u; };
 export async function signIn(email: string, password: string) { await mustBeClean(); return own((await signInWithEmailAndPassword(auth, email, password)).user); }
 export async function signUp(email: string, password: string) {
-  await mustBeClean(); const { user } = await createUserWithEmailAndPassword(auth, email, password);
+  await mustBeClean();
+  // Réponse de Firebase quand la création de compte est désactivée dans la console.
+  const { user } = await createUserWithEmailAndPassword(auth, email, password).catch(e => { throw e.code === 'auth/admin-restricted-operation' ? { code: 'casier/inscriptions-fermees' } : e; });
   own(user); void sendEmailVerification(user).catch(() => {}); return user;
 }
 /** Renvoie l'e-mail de vérification du compte connecté. */

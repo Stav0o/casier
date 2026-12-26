@@ -10,7 +10,7 @@ import { listModels, readLabel, shrink, shrinkTo } from './scan';
 import { firebaseConfig } from './firebase-config';
 import { adopt } from './sync';
 import { lwinDetail } from './lwin-fr';
-import { PHOTO_MAX, dropShelved, emptyCellar, exportCellar, forgetAi, forgetHeld, getFlag, moveAi, shelved, loadAi, loadCellar, loadHeld, loadLwin, lwinCount, parseBackup, parseLwin, saveAi, saveCellar, saveLwin, setFlag, shelveCellar, unshelveWine, type AiSettings } from './store';
+import { PHOTO_MAX, RACKS_MAX, dropShelved, emptyCellar, exportCellar, forgetAi, forgetHeld, getFlag, moveAi, shelved, loadAi, loadCellar, loadHeld, loadLwin, lwinCount, parseBackup, parseLwin, saveAi, saveCellar, saveLwin, setFlag, shelveCellar, unshelveWine, type AiSettings } from './store';
 import type { Session, SyncState, User } from './cloud';
 import { COLORS, type Cellar, type Color, type Rack, type Wine } from './types';
 
@@ -91,8 +91,8 @@ const many = (n: number, one: string, more = one + 's') => `${n} ${n > 1 ? more 
 const RANGS = (depth: number) => (depth === 1 ? ['Devant'] : depth === 2 ? ['Devant', 'Au fond'] : ['Devant', ...Array.from({ length: depth - 2 }, (_, i) => (depth === 3 ? 'Au milieu' : `Rang ${i + 2}`)), 'Au fond']);
 /** Rangée en toutes lettres, comptée depuis le haut. */
 function line(id: string, row: number, depth: number, place = '') {
-  const r = cellar.racks.find(x => x.id === id); if (!r) return '';
-  return `${cellar.racks.length > 1 ? `${r.name}, ` : ''}rangée ${row + 1}${place}${r.depth > 1 ? `, ${RANGS(r.depth)[depth]!.toLowerCase()}` : ''}`;
+  const r = cellar.racks.find(x => x.id === id), rank = r && RANGS(r.depth)[depth]; if (!r) return '';
+  return `${cellar.racks.length > 1 ? `${r.name}, ` : ''}rangée ${row + 1}${place}${r.depth > 1 && rank ? `, ${rank.toLowerCase()}` : ''}`;
 }
 /** Emplacement en toutes lettres, compté depuis le haut à gauche. */
 function where(slot: string) { const [id, col, row, d] = slot.split(':'); return line(id!, +row!, +d!, `, place ${+col! + 1}`); }
@@ -504,7 +504,7 @@ function reglages() {
     <section><h2>Base LWIN</h2><p>${lwinTotal ? `${lwinTotal.toLocaleString('fr')} vins chargés.` : 'Pas encore chargée. Le scan fonctionne sans elle, mais l’identité du vin n’est pas recoupée.'}</p><button id="getlw">${lwinTotal ? 'Recharger LWIN' : 'Charger LWIN'}</button><label class="alt">Utiliser mon propre fichier lwin.json<input id="lw" type="file" accept=".json,application/json"></label><p class="fine">LWIN, par Liv-ex, licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Modifié : colonnes réduites, spiritueux, coffrets et fiches supprimées retirés. Environ 5 Mo à télécharger, de préférence en Wi-Fi.</p></section></div>`;
   bindAccount();
   document.querySelectorAll<HTMLElement>('[data-rack]').forEach(b => (b.onclick = () => rack(cellar.racks.find(r => r.id === b.dataset.rack)!)));
-  $('#addrack').onclick = () => rack({ id: newId(), name: `Casier ${String.fromCharCode(65 + cellar.racks.length)}`, cols: 6, rows: 5, depth: 1 }, true);
+  $('#addrack').onclick = () => cellar.racks.length >= RACKS_MAX ? toast(`${RACKS_MAX} casiers au maximum.`) : rack({ id: newId(), name: `Casier ${String.fromCharCode(65 + cellar.racks.length)}`, cols: 6, rows: 5, depth: 1 }, true);
   $('#test').onclick = async () => {
     ai = { key: $<HTMLInputElement>('#key').value.trim(), model: $<HTMLInputElement>('#model').value.trim() }; await saveAi(ai, user?.uid); session?.saveAi(ai);
     if (!ai.key) return success('Clé effacée.');
