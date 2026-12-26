@@ -1,4 +1,5 @@
 import { cleanAppellation, findGuide, matchLwin, norm, type GuideEntry, type LwinIndex } from './logic';
+import { citedColors, nearName, officialName } from './inao';
 import { placeFr } from './lwin-fr';
 import type { Color, LwinRow, Wine } from './types';
 
@@ -16,8 +17,8 @@ export function missing(w: Wine): Gap[] {
   return l;
 }
 
-/** `sure` : cochée d'avance. */
-export interface Proposal { field: 'appellation' | 'color'; value: string; sure: boolean; source: string }
+/** `sure` : cochée d'avance. `was` : valeur à remplacer, pour une appellation mal écrite. */
+export interface Proposal { field: 'appellation' | 'color'; value: string; sure: boolean; source: string; was?: string }
 
 /** Appellation d'une ligne LWIN, ou vide si elle ne donne qu'une région. */
 export function appellationOf(r: LwinRow): string {
@@ -26,7 +27,7 @@ export function appellationOf(r: LwinRow): string {
   const place = r.region.split(', ').slice(1).join(', ');
   // En Alsace, le lieu est un grand cru ou un village, pas l'appellation.
   if (!place || (r.region.startsWith('Alsace') && !text.includes('cremant'))) return '';
-  return findGuide(place)?.name ?? placeFr(r.region);
+  return officialName(place) || (findGuide(place)?.name ?? placeFr(r.region));
 }
 const kinds = (e: GuideEntry) => new Set([...Object.keys(e.garde), ...Object.keys(e.temp), ...Object.keys(e.colors ?? {})]);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -87,26 +88,36 @@ function tally(base: LwinIndex) {
   }
   tallies.set(base, all); return all;
 }
-/** Type donné par la seule appellation, quand elle n'en a qu'un : le guide n'en cite pas d'autre, et au moins 97 % des vins de LWIN le confirment. */
+/** Type donné par la seule appellation, quand elle n'en a qu'un : l'INAO, ou à défaut le guide, n'en cite pas d'autre. Sûr si au moins 97 % des vins de LWIN le confirment. */
 function byAppellation(appellation: string, base: LwinIndex): Omit<Proposal, 'field'> | null {
   if (/^(champagne|cremant)\b/.test(cleanAppellation(appellation))) return { value: 'effervescent', sure: true, source: 'appellation de vins effervescents' };
-  const e = findGuide(appellation), k = e ? [...kinds(e)] : []; if (!e || k.length !== 1) return null;
-  const value = k[0] as Color, m = tally(base).get(cleanAppellation(e.name)), all = m ? [...m.values()].reduce((a, b) => a + b, 0) : 0, yes = SAME[value].reduce((n, c) => n + (m?.get(c) ?? 0), 0);
-  const sure = all >= 20 && yes / all >= 0.97; return { value, sure, source: sure ? 'guide et base LWIN' : 'guide' };
+  const cited = citedColors(appellation), e = findGuide(appellation), k = cited.length ? cited : e ? [...kinds(e)] : []; if (k.length !== 1) return null;
+  const from = cited.length ? 'liste officielle de l’INAO' : 'guide', value = k[0] as Color, m = tally(base).get(cleanAppellation(cited.length || !e ? appellation : e.name)), all = m ? [...m.values()].reduce((a, b) => a + b, 0) : 0, yes = SAME[value].reduce((n, c) => n + (m?.get(c) ?? 0), 0);
+  const sure = all >= 20 && yes / all >= 0.97; return { value, sure, source: sure ? `${from} et base LWIN` : from };
 }
 
+/** Lieux que LWIN connaît : des noms justes, français ou étrangers. */
+const known = new WeakMap<LwinIndex, Set<string>>();
+export function places(base: LwinIndex): Set<string> {
+  let s = known.get(base); if (!s) known.set(base, s = new Set([...new Set(base.rows.map(r => r.region))].flatMap(r => r.split(', ').map(cleanAppellation)))); return s;
+}
+/** Appellation écrite à une ou deux lettres près d'un nom officiel : le nom juste, à confirmer. */
+export function respell(w: Wine, base: LwinIndex): Proposal[] {
+  const value = w.appellation ? nearName(w.appellation, places(base)) : ''; return value ? [{ field: 'appellation', value, was: w.appellation, sure: false, source: 'liste officielle de l’INAO' }] : [];
+}
 const VALUE = { appellation: appellationOf, color: colorOf };
 const FEW = 3;
 /** `census` : base où compter les types par appellation. Différente seulement pour mesurer la fiabilité. */
 export function propose(w: Wine, base: LwinIndex, census = base): Proposal[] {
   const { rows, known } = rowsOf(w, base), out: Proposal[] = [];
   const only = (f: (r: LwinRow) => string) => { const v = new Set(rows.map(f)); return v.size === 1 ? [...v][0]! : ''; };
+  out.push(...respell(w, base)); const near = out[0]?.value ?? '';
   // Un domaine fait souvent plusieurs appellations : jamais sûr, et rien sur la foi d'une ou deux lignes.
   const place = w.appellation || !(known || rows.length >= FEW) ? '' : only(appellationOf);
   if (place) out.push({ field: 'appellation', value: place, sure: false, source: 'base LWIN' });
   if (!w.color) {
-    const law = byAppellation(w.appellation || place, census), seen = only(colorOf);
-    if (law && (!seen || seen === law.value)) out.push({ field: 'color', ...law, sure: law.sure && !!w.appellation });
+    const law = byAppellation(near || w.appellation || place, census), seen = only(colorOf);
+    if (law && (!seen || seen === law.value)) out.push({ field: 'color', ...law, sure: law.sure && !!w.appellation && !near });
     // Il fait aussi plusieurs couleurs : sans la cuvée, ce serait deviner.
     else if (!law && seen && known) out.push({ field: 'color', value: seen, sure: false, source: 'base LWIN' });
   }
@@ -128,8 +139,10 @@ export function recognized(w: Wine, r: LwinRow, base: LwinIndex): Proposal[] {
   return out;
 }
 
+/** Vrai si la proposition vaut encore : champ vide, ou valeur mal écrite toujours là. */
+export const open = (w: Wine, p: Proposal) => (p.was === undefined ? !w[p.field] : w[p.field] === p.was);
 /** Remplit les champs encore vides. Rend de quoi annuler, sans toucher à ce qui a été changé depuis. */
 export function apply(w: Wine, l: Proposal[]): () => void {
-  const done = l.filter(p => !w[p.field]); for (const p of done) Object.assign(w, { [p.field]: p.value });
-  return () => { for (const p of done) if (w[p.field] === p.value) Object.assign(w, { [p.field]: p.field === 'color' ? null : '' }); };
+  const done = l.filter(p => open(w, p)); for (const p of done) Object.assign(w, { [p.field]: p.value });
+  return () => { for (const p of done) if (w[p.field] === p.value) Object.assign(w, { [p.field]: p.was ?? (p.field === 'color' ? null : '') }); };
 }

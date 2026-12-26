@@ -27,7 +27,7 @@ export const norm = (s: string) =>
     .replace(/\bst\b/g, 'saint').replace(/\bste\b/g, 'sainte').replace(/[^a-z0-9]+/g, ' ').trim();
 
 export const cleanAppellation = (s: string) =>
-  norm(s).replace(/\b(appellation|origine|protegee|controlee|aoc|aop|d)\b/g, ' ')
+  norm(s).replace(/\b(appellation|origine|protegee|controlee|aoc|aop|igp|indication geographique|d)\b/g, ' ')
     .replace(/\b1er cru\b/g, 'premier cru').replace(/\s+/g, ' ').trim();
 const byName = new Map(guide.map(g => [cleanAppellation(g.name), g]));
 

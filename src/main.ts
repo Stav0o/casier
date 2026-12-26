@@ -7,7 +7,8 @@ import { ORDER, STAGES, choices, course, forAll, noFilter, outside, priceOf, rea
 import { conflicts, findSame, groupSlots, mergeInto, openBottle, placeAll, putBack, unplace, type Exit } from './moves';
 import { DISH_MAX, TEXT_MAX, isBlank, journal, keepNotes, rebuy, removeNote, setNote, type Draft, type Entry } from './notes';
 import { listModels, pickRows, readLabel, shrink, shrinkTo } from './scan';
-import { GAPS, NO_VINTAGE, apply, candidates, missing, propose, recognized, type Proposal } from './check';
+import { GAPS, NO_VINTAGE, apply, candidates, missing, open, places, propose, recognized, respell, type Proposal } from './check';
+import { inao, nearName, officialName } from './inao';
 import { firebaseConfig } from './firebase-config';
 import { adopt } from './sync';
 import { lwinDetail } from './lwin-fr';
@@ -411,7 +412,7 @@ const blank = (): Wine => ({ id: newId(), producer: '', cuvee: '', appellation: 
 function edit(w: Wine, isNew: boolean, fill: Partial<Wine> = {}) {
   const v = { ...w, ...fill }, f = (k: keyof Wine, t: string, x = '') => `<label>${t}<input name="${k}" value="${h(v[k])}" ${x}></label>`;
   const d = sheet(`<h2>${isNew ? (w.origin === 'scan' ? 'Vérifiez ce que l’IA a lu' : 'Nouveau vin') : 'Modifier'}</h2>${w.photo ? `<img class="photo" src="${h(w.photo)}" alt="Étiquette">` : ''}
-    <form>${f('producer', 'Domaine ou château')}${f('cuvee', 'Cuvée')}${f('appellation', 'Appellation', 'list="apps"')}<datalist id="apps">${guide.map(g => `<option>${h(g.name)}</option>`).join('')}</datalist>
+    <form>${f('producer', 'Domaine ou château')}${f('cuvee', 'Cuvée')}${f('appellation', 'Appellation', 'list="apps"')}<datalist id="apps">${[...guide.map(g => g.name).filter(n => !officialName(n)), ...inao.map(x => x[0])].map(n => `<option>${h(n)}</option>`).join('')}</datalist><div id="near"></div>
     <div class="two">${f('vintage', 'Millésime', `type="number" inputmode="numeric" min="1850" max="${year}"`)}<label>Type<select name="color"><option value="">À préciser</option>${COLORS.map(c => `<option ${c === v.color ? 'selected' : ''}>${c}</option>`).join('')}</select></label></div>
     <div id="lwin"></div>
     <div class="two">${f('qty', 'Quantité', 'type="number" inputmode="numeric" min="1" max="999" required')}${f('price', 'Prix payé', 'inputmode="decimal"')}</div>
@@ -427,7 +428,14 @@ function edit(w: Wine, isNew: boolean, fill: Partial<Wine> = {}) {
     box.innerHTML = r.length ? `<fieldset><legend>Trouvé dans LWIN</legend>${r.map(x => `<label class="pick"><input type="radio" name="lw" value="${h(x.id)}" ${x.id === code ? 'checked' : ''}>${h(x.name)} <small>${h(lwinDetail(x))}</small></label>`).join('')}</fieldset>` : '<p class="fine">Non trouvé dans LWIN. Vous pouvez l’enregistrer quand même.</p>';
     box.querySelectorAll<HTMLInputElement>('[name=lw]').forEach(i => (i.onchange = () => { code = i.value; }));
   };
-  void look(); for (const k of ['producer', 'cuvee', 'appellation']) (form.elements.namedItem(k) as HTMLInputElement).onchange = look;
+  /** Met le nom officiel si c'est le même à l'écriture près. À une ou deux lettres près, il est seulement proposé. */
+  const spell = async () => {
+    const i = form.elements.namedItem('appellation') as HTMLInputElement, box = $('#near', d); if (officialName(i.value)) i.value = officialName(i.value);
+    const near = nearName(i.value) && nearName(i.value, places(await lwinIndex())); if (!d.isConnected) return;
+    box.innerHTML = near ? `<p class="fine">Nom officiel proche, d’après l’INAO : <b>${h(near)}</b></p><button type="button">Utiliser ce nom</button>` : '';
+    const b = box.querySelector('button'); if (b) b.onclick = () => { i.value = near; box.innerHTML = ''; i.focus(); void look(); };
+  };
+  void look(); void spell(); for (const k of ['producer', 'cuvee', 'appellation']) (form.elements.namedItem(k) as HTMLInputElement).onchange = () => { if (k === 'appellation') void spell(); void look(); };
   form.onsubmit = async e => {
     e.preventDefault(); const num = (k: string) => (val(k) ? +val(k) : null), err = $('.error', d);
     if (!val('producer') && !val('cuvee') && !val('appellation')) { err.textContent = 'Indiquez au moins un domaine, une cuvée ou une appellation.'; return; }
@@ -511,7 +519,7 @@ async function control() {
   const d = sheet('<h2>Contrôle de la cave</h2><div class="control"><p role="status">Préparation de la base de vins…</p></div>'), box = $('.control', d), found = new Map<string, Proposal[]>(), ticks = new Map<string, boolean>();
   const todo = () => stock().filter(w => missing(w).length), at = (id: string) => cellar.wines.find(w => w.id === id);
   /** Propositions encore utiles : la fiche a pu être remplie depuis. */
-  const offers = (w: Wine) => (found.get(w.id) ?? []).filter(p => !w[p.field]);
+  const offers = (w: Wine) => (found.get(w.id) ?? []).filter(p => open(w, p));
   let base = await lwinIndex(), warn = '';
   const lacking = (w: Wine) => missing(w).filter(g => (g === 'appellation' || g === 'color') && !offers(w).some(p => p.field === g));
   async function search() {
@@ -520,6 +528,7 @@ async function control() {
       if (i % 5 === 0) { say(`Recherche dans la base de vins… ${i + 1} sur ${l.length}`); await new Promise(r => setTimeout(r)); if (!d.isConnected) return; }
       found.set(w.id, propose(w, base));
     }
+    for (const w of stock()) if (!missing(w).length) found.set(w.id, respell(w, base));
     const ask = ai.key ? l.filter(w => lacking(w).length).map(w => ({ w, rows: candidates(w, base) })).filter(x => x.rows.length) : [];
     for (let i = 0; i < ask.length; i += 8) {
       say(`L’IA compare vos étiquettes à la base… ${Math.min(i + 8, ask.length)} sur ${ask.length}`); const part = ask.slice(i, i + 8);
@@ -534,12 +543,12 @@ async function control() {
   const names = (w: Wine) => `<b>${h(title(w))}</b>${w.vintage ? ` <small>${w.vintage}</small>` : ''}`, thumb = (w: Wine) => (w.photo ? `<img src="${h(w.photo)}" alt="Étiquette">` : w.color ? dot(w.color) : '');
   const gaps = (l: string[]) => l.map(g => GAPS[g as keyof typeof GAPS]).join(', ');
   function draw(said = '', undo?: () => void) {
-    const l = todo(), ready = l.filter(w => offers(w).length), rest = l.filter(w => !offers(w).length), blind = stock().filter(w => !missing(w).length && !findGuide(w.appellation)).length;
+    const l = todo(), ready = stock().filter(w => offers(w).length), odd = ready.filter(w => !missing(w).length).length, rest = l.filter(w => !offers(w).length), blind = stock().filter(w => !missing(w).length && !findGuide(w.appellation)).length;
     for (const w of ready) if (!ticks.has(w.id)) ticks.set(w.id, offers(w).every(p => p.sure));
     box.innerHTML = `${said ? `<div class="notice" role="status"><p>${h(said)}</p>${undo ? '<button id="undo">Annuler</button>' : ''}</div>` : ''}${warn ? `<p class="notice" role="status">${h(warn)}</p>` : ''}
-      <p>${l.length ? `${many(l.length, 'fiche incomplète', 'fiches incomplètes')} sur ${stock().length}.` : stock().length ? 'Toutes vos fiches sont complètes.' : 'Votre cave est vide.'}</p>
+      <p>${l.length ? `${many(l.length, 'fiche incomplète', 'fiches incomplètes')} sur ${stock().length}.` : stock().length ? 'Toutes vos fiches sont complètes.' : 'Votre cave est vide.'}${odd ? ` ${many(odd, 'appellation semble mal écrite', 'appellations semblent mal écrites')}.` : ''}</p>
       ${l.length && !lwinTotal ? '<div class="notice"><p>La base de vins n’est pas chargée sur cet appareil. Sans elle, l’app trouve beaucoup moins de choses. Environ 5 Mo, de préférence en Wi-Fi.</p><button id="base">Charger LWIN</button></div>' : ''}
-      ${ready.length ? `<section><h3>À valider</h3><p class="fine">Les fiches sûres sont déjà cochées. Pour les autres, comparez avec votre bouteille avant de cocher.</p>${ready.map(w => { const o = offers(w), left = missing(w).filter(g => !o.some(p => p.field === g)); return `<label class="pick gap"><input type="checkbox" data-tick="${h(w.id)}" ${ticks.get(w.id) ? 'checked' : ''}><span>${names(w)}${o.map(p => `<span>${p.field === 'color' ? 'Type' : 'Appellation'} : <strong>${h(p.value)}</strong><small>${p.sure ? 'Sûr, ' : 'À vérifier, '}${h(p.source)}</small></span>`).join('')}${left.length ? `<small>Il manquera encore : ${gaps(left)}.</small>` : ''}</span>${thumb(w)}</label>`; }).join('')}<button class="primary" id="valid"></button></section>` : ''}
+      ${ready.length ? `<section><h3>À valider</h3><p class="fine">Les fiches sûres sont déjà cochées. Pour les autres, comparez avec votre bouteille avant de cocher.</p>${ready.map(w => { const o = offers(w), left = missing(w).filter(g => !o.some(p => p.field === g)); return `<label class="pick gap"><input type="checkbox" data-tick="${h(w.id)}" ${ticks.get(w.id) ? 'checked' : ''}><span>${names(w)}${o.map(p => `<span>${p.field === 'color' ? 'Type' : 'Appellation'} : ${p.was ? `${h(p.was)} devient ` : ''}<strong>${h(p.value)}</strong><small>${p.sure ? 'Sûr, ' : 'À vérifier, '}${h(p.source)}</small></span>`).join('')}${left.length ? `<small>Il manquera encore : ${gaps(left)}.</small>` : ''}</span>${thumb(w)}</label>`; }).join('')}<button class="primary" id="valid"></button></section>` : ''}
       ${rest.length ? `<section><h3>Encore ${rest.length > 1 ? 'incomplètes' : 'incomplète'} : ${rest.length}</h3><p class="fine">L’app n’a rien trouvé de sûr. Le millésime se lit seulement sur la bouteille.</p>${rest.map(w => { const m = missing(w); return `<div class="gap"><div><span>${names(w)}<small>Il manque : ${gaps(m)}.</small></span>${thumb(w)}</div><div class="duo"><button data-fix="${h(w.id)}">Compléter</button>${ai.key ? `<label class="alt">Reprendre une photo<input type="file" accept="image/*" capture="environment" data-shot="${h(w.id)}"></label>` : ''}${m.includes('vintage') ? `<button data-nv="${h(w.id)}">Sans millésime</button>` : ''}${(w.producer || w.cuvee) && m.some(g => g !== 'vintage') ? `<a class="alt" href="https://www.google.com/search?q=${encodeURIComponent(['vin', w.producer, w.cuvee, w.appellation].filter(Boolean).join(' '))}" target="_blank" rel="noopener noreferrer">Chercher sur Google</a>` : ''}</div></div>`; }).join('')}</section>` : ''}
       ${blind ? `<p class="fine">${blind > 1 ? `${blind} fiches complètes n’ont` : '1 fiche complète n’a'} pas de repère de garde ni d’accords : l’appellation n’est pas dans le guide.</p>` : ''}`;
     const on = (s: string, f: (b: HTMLElement) => void) => box.querySelectorAll<HTMLElement>(s).forEach(b => (b.onclick = () => f(b)));
@@ -550,7 +559,7 @@ async function control() {
     on('#valid', async () => {
       const back: (() => void)[] = []; for (const { id } of ready) { const w = at(id); if (w && ticks.get(id)) back.push(apply(w, offers(w))); }
       await save(); const n = back.length, left = todo().length;
-      draw(`${many(n, 'fiche remplie', 'fiches remplies')}. ${left ? `Attention, ${many(left, 'fiche reste incomplète', 'fiches restent incomplètes')}.` : 'Toutes vos fiches sont complètes.'}`, () => back.forEach(f => f()));
+      draw(`${many(n, 'fiche corrigée', 'fiches corrigées')}. ${left ? `Attention, ${many(left, 'fiche reste incomplète', 'fiches restent incomplètes')}.` : 'Toutes vos fiches sont complètes.'}`, () => back.forEach(f => f()));
     });
     on('[data-nv]', async b => { const w = at(b.dataset.nv!); if (!w) return draw(); const old = w.notes; w.notes = [old, NO_VINTAGE].filter(Boolean).join('\n'); const now = w.notes; await save(); draw(`${title(w)} : « ${NO_VINTAGE} » est noté sur sa fiche.`, () => { if (w.notes === now) w.notes = old; }); });
     const fix = (w: Wine, fill: Partial<Wine> = {}) => edit(w, false, fill).addEventListener('close', () => { found.set(w.id, propose(w, base)); ticks.delete(w.id); setTimeout(() => d.isConnected && draw()); });
@@ -571,10 +580,11 @@ async function control() {
 function reglages() {
   $('main').innerHTML = `<div class="wall"><header><h1>Réglages</h1></header></div><div class="leaf">${accountSection()}
     <section><h2>Casiers</h2><div class="rows racks">${cellar.racks.map(r => `<button class="row" data-rack="${h(r.id)}">${ic('cave')}<span><b>${h(r.name)}</b><small>${r.cols} colonnes, ${r.rows} rangées, ${r.depth} en profondeur</small></span>${ic('fleche', 22, 2.2)}</button>`).join('')}</div><button id="addrack">Ajouter un casier</button></section>
-    <section><h2>Contrôle de la cave</h2><p>${((n: number) => (!stock().length ? 'Votre cave est vide pour l’instant.' : n ? `${many(n, 'fiche incomplète', 'fiches incomplètes')} sur ${stock().length}.` : 'Toutes vos fiches sont complètes.'))(stock().filter(w => missing(w).length).length)}</p><button id="control">Contrôler ma cave</button><p class="fine">L’app repère les fiches où il manque le domaine, l’appellation, le millésime ou le type de vin. Elle propose de quoi les remplir, et vous validez.${ai.key ? ' Pour reconnaître certains vins, leur fiche et leur photo sont envoyées à Gemini.' : ''}</p></section>
+    <section><h2>Contrôle de la cave</h2><p>${((n: number) => (!stock().length ? 'Votre cave est vide pour l’instant.' : n ? `${many(n, 'fiche incomplète', 'fiches incomplètes')} sur ${stock().length}.` : 'Toutes vos fiches sont complètes.'))(stock().filter(w => missing(w).length).length)}</p><button id="control">Contrôler ma cave</button><p class="fine">L’app repère les fiches où il manque le domaine, l’appellation, le millésime ou le type de vin, et les appellations mal écrites. Elle propose de quoi les remplir, et vous validez.${ai.key ? ' Pour reconnaître certains vins, leur fiche et leur photo sont envoyées à Gemini.' : ''}</p></section>
     <section><h2>Scan par IA</h2><label>Clé Gemini<input id="key" type="password" autocomplete="off" value="${h(ai.key)}"></label><label>Modèle<input id="model" list="models" value="${h(ai.model)}"><datalist id="models"></datalist></label><button id="test">Enregistrer et tester</button><p class="fine">${user ? 'En l’enregistrant ici, vous l’ajoutez à votre compte : elle vous suit sur tous vos appareils. Elle n’est jamais incluse dans la copie de secours.' : 'La clé reste sur cet appareil et n’est jamais incluse dans la sauvegarde.'} <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Créer une clé gratuite</a></p></section>
     <section><h2>${user ? 'Copie de secours' : 'Sauvegarde'}</h2><p>${user ? 'Facultatif : votre cave est déjà enregistrée dans votre compte.' : `${cellar.lastBackup ? `Dernière sauvegarde : ${h(cellar.lastBackup)}.` : 'Aucune sauvegarde pour l’instant.'} Le téléphone peut effacer les données locales, alors gardez une copie dans vos fichiers.`}</p><button id="export">${user ? 'Télécharger une copie' : 'Sauvegarder ma cave'}</button><label class="alt">Restaurer une sauvegarde<input id="import" type="file" accept=".json,application/json"></label></section>
-    <section><h2>Base LWIN</h2><p>${lwinTotal ? `${lwinTotal.toLocaleString('fr')} vins chargés.` : 'Pas encore chargée. Le scan fonctionne sans elle, mais l’identité du vin n’est pas recoupée.'}</p><button id="getlw">${lwinTotal ? 'Recharger LWIN' : 'Charger LWIN'}</button><label class="alt">Utiliser mon propre fichier lwin.json<input id="lw" type="file" accept=".json,application/json"></label><p class="fine">LWIN, par Liv-ex, licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Modifié : colonnes réduites, spiritueux, coffrets et fiches supprimées retirés. Environ 5 Mo à télécharger, de préférence en Wi-Fi.</p></section></div>`;
+    <section><h2>Base LWIN</h2><p>${lwinTotal ? `${lwinTotal.toLocaleString('fr')} vins chargés.` : 'Pas encore chargée. Le scan fonctionne sans elle, mais l’identité du vin n’est pas recoupée.'}</p><button id="getlw">${lwinTotal ? 'Recharger LWIN' : 'Charger LWIN'}</button><label class="alt">Utiliser mon propre fichier lwin.json<input id="lw" type="file" accept=".json,application/json"></label><p class="fine">LWIN, par Liv-ex, licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Modifié : colonnes réduites, spiritueux, coffrets et fiches supprimées retirés. Environ 5 Mo à télécharger, de préférence en Wi-Fi.</p></section>
+    <section><h2>Appellations officielles</h2><p>${inao.length.toLocaleString('fr')} noms d’appellations de vin françaises, déjà dans l’app.</p><p class="fine">Source : <a href="https://www.data.gouv.fr/datasets/aires-et-produits-aoc-aop-et-igp/" target="_blank" rel="noopener noreferrer">INAO, liste de mars 2025</a>, Licence Ouverte 2.0. Complétée par le <a href="https://ec.europa.eu/agriculture/eambrosia/geographical-indications-register/" target="_blank" rel="noopener noreferrer">registre de l’Union européenne</a>, licence CC BY 4.0. Modifié : vins seulement, noms et couleurs regroupés.</p></section></div>`;
   bindAccount();
   document.querySelectorAll<HTMLElement>('[data-rack]').forEach(b => (b.onclick = () => rack(cellar.racks.find(r => r.id === b.dataset.rack)!)));
   $('#addrack').onclick = () => cellar.racks.length >= RACKS_MAX ? toast(`${RACKS_MAX} casiers au maximum.`) : rack({ id: newId(), name: `Casier ${String.fromCharCode(65 + cellar.racks.length)}`, cols: 6, rows: 5, depth: 1 }, true);

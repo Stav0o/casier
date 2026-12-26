@@ -1,0 +1,12 @@
+Noms officiels des appellations de vin françaises (src/inao.json)
+
+INAO, « Aires et produits AOC/AOP et IGP », fichier du 10 mars 2025, publié le 9 octobre 2025
+https://www.data.gouv.fr/datasets/aires-et-produits-aoc-aop-et-igp/
+Licence Ouverte 2.0 (https://www.etalab.gouv.fr/licence-ouverte-open-licence/)
+
+Commission européenne, registre des indications géographiques eAmbrosia, consulté le 26 décembre 2026
+https://ec.europa.eu/agriculture/eambrosia/geographical-indications-register/
+Licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+
+Modifications : vins seulement, noms alternatifs séparés, couleurs regroupées par appellation. Conversion : scripts/inao.mjs.
+Fourni sans garantie. Ni l'INAO ni la Commission européenne ne cautionnent cette application.

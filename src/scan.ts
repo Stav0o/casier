@@ -1,3 +1,4 @@
+import { officialName } from './inao';
 import type { AiSettings } from './store';
 import { COLORS, type Color, type Label } from './types';
 
@@ -20,7 +21,7 @@ export function parseLabel(text: string, year = new Date().getFullYear()): Label
   const s = (k: string) => (typeof d[k] === 'string' ? (d[k] as string).trim().slice(0, 120) : '');
   const v = Number(d.vintage);
   const out: Label = {
-    producer: s('producer'), cuvee: s('cuvee'), appellation: s('appellation'),
+    producer: s('producer'), cuvee: s('cuvee'), appellation: officialName(s('appellation')) || s('appellation'),
     vintage: Number.isInteger(v) && v >= 1850 && v <= year ? v : null,
     color: COLORS.includes(d.color as Color) ? (d.color as Color) : null, alcohol: s('alcohol'), format: s('format'),
   };

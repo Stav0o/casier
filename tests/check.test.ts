@@ -40,6 +40,15 @@ describe('ce que la base et le guide permettent de dire', () => {
   it('un domaine peut faire plusieurs couleurs : sans la cuvée, pas de type', () => { expect(seen({ producer: 'Domaine Tempier' })).toEqual({ appellation: ['Bandol', false] }); expect(seen({ producer: 'Domaine Tempier', appellation: 'Bandol' })).toEqual({}); });
   it('avec la cuvée, le type est proposé, à vérifier', () => expect(seen({ producer: 'Domaine Tempier', cuvee: 'La Tourtine', appellation: 'Bandol' })).toEqual({ color: ['rouge', false] }));
   it('une cuvée « Blanc » n’est pas rapprochée du rouge du même nom', () => expect(seen({ producer: 'Domaine Tempier', cuvee: 'La Tourtine Blanc', appellation: 'Bandol' })).toEqual({}));
+  it('la liste de l’INAO suffit à proposer un type, pas à le dire sûr sans la base', () => expect(seen({ producer: 'Inconnu', appellation: 'Languedoc Montpeyroux' })).toEqual({ color: ['rouge', false] }));
+  it('si l’INAO cite plusieurs couleurs, pas de type', () => expect(seen({ producer: 'Inconnu', appellation: 'Minervois' })).toEqual({}));
+  it('une appellation mal écrite : le nom officiel est proposé, jamais sûr', () => {
+    const w = wine({ producer: 'Inconnu', appellation: 'Vaqueyras', color: 'rouge' }), p = propose(w, base);
+    expect(p).toEqual([{ field: 'appellation', value: 'Vacqueyras', was: 'Vaqueyras', sure: false, source: 'liste officielle de l’INAO' }]);
+    const undo = apply(w, p); expect(w.appellation).toBe('Vacqueyras'); undo(); expect(w.appellation).toBe('Vaqueyras');
+  });
+  it('mais pas si la fiche a changé entre-temps', () => { const w = wine({ appellation: 'Vaqueyras' }), p = propose(w, base); w.appellation = 'Gigondas'; apply(w, p); expect(w.appellation).toBe('Gigondas'); });
+  it('ni si l’appellation est bonne, ou étrangère', () => { for (const appellation of ['MARGAUX', 'St Joseph', 'Barolo']) expect(propose(wine({ producer: 'Inconnu', appellation, color: 'rouge' }), base)).toEqual([]); });
   it('ne propose rien pour un champ déjà rempli', () => expect(seen({ producer: 'Château Angludet', appellation: 'Margaux', color: 'rouge' })).toEqual({}));
   it('une appellation contraire à la base ne donne pas le type de ses lignes', () => expect(seen({ producer: 'Domaine Tempier', cuvee: 'Tourtine', appellation: 'Chinon' })).toEqual({}));
   it('champagne rosé : effervescent, jamais « rosé »', () => expect(seen({ producer: 'Bollinger', cuvee: 'La Grande Année Rosé' })).toEqual({ appellation: ['Champagne', false], color: ['effervescent', false] }));
@@ -51,7 +60,7 @@ describe('ce que la base et le guide permettent de dire', () => {
 
 describe('lire une ligne LWIN', () => {
   const read = (id: string) => { const r = base.rows.find(x => x.id === id)!; return [appellationOf(r), colorOf(r)]; };
-  it.each([['7', 'Sauternes', 'moelleux'], ['8', '', 'rouge'], ['9', 'Vouvray', ''], ['11', 'Corton-charlemagne', 'blanc'], ['12', 'Givry', 'rouge'], ['13', 'Anjou', ''], ['5', 'Champagne', 'effervescent']])('ligne %s : %s, %s', (id, app, color) => expect(read(id)).toEqual([app, color]));
+  it.each([['7', 'Sauternes', 'moelleux'], ['8', '', 'rouge'], ['9', 'Vouvray', ''], ['11', 'Corton-Charlemagne', 'blanc'], ['12', 'Givry', 'rouge'], ['13', 'Anjou', ''], ['5', 'Champagne', 'effervescent']])('ligne %s : %s, %s', (id, app, color) => expect(read(id)).toEqual([app, color]));
 });
 
 describe('l’IA reconnaît, elle n’écrit pas', () => {
