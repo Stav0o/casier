@@ -39,6 +39,17 @@ describe('garde', () => {
       for (const x of Object.values(g.garde)) if (x !== 'jeune') expect(x[1] === null || x[0] <= x[1]).toBe(true);
     }
   });
+  it('« 20 ans et plus » ne fait pas attendre 20 ans', () => {
+    for (const [appellation, color] of [['Sauternes', 'moelleux'], ['Sauternes', 'blanc'], ['Vouvray', 'moelleux'], ['Banyuls', 'rouge']] as const) {
+      const g = findGuide(appellation)!;
+      expect(g.garde[color]).toEqual([0, null]);
+      expect(g.note).toMatch(/garde(nt)? /);
+      expect(windowFor(wine({ appellation, color, vintage: 2020 }), 2026).status).toBe('boire');
+    }
+  });
+  it('les appellations longtemps manquantes sont là', () => {
+    for (const a of ['Bandol', 'Cahors', 'Madiran', 'Corbières', 'Minervois', 'Pic Saint-Loup', 'Banyuls']) expect(findGuide(a), a).not.toBeNull();
+  });
   it('chaque fiche a une source', () => { for (const g of guide) expect(g.url).toMatch(/^https:\/\/www\.hachette-vins\.com\/.+\/\d+\/[a-z-]+$/); });
 });
 describe('cave', () => {

@@ -284,7 +284,11 @@
   "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/18/sauternes",
   "garde": {
    "moelleux": [
-    20,
+    0,
+    null
+   ],
+   "blanc": [
+    0,
     null
    ]
   },
@@ -303,7 +307,7 @@
    "fromage",
    "dessert"
   ],
-  "note": "Les plus grands crus se gardent bien au-delà."
+  "note": "Se garde 20 ans et plus, jusqu’à 100 ans pour les plus grands crus."
  },
  {
   "name": "Saint-estèphe",
@@ -1178,7 +1182,7 @@
     5
    ],
    "moelleux": [
-    10,
+    0,
     null
    ],
    "effervescent": "jeune"
@@ -1190,7 +1194,7 @@
    ]
   },
   "foods": [],
-  "note": ""
+  "note": "Moelleux : se garde 10 ans et plus."
  },
  {
   "name": "Saint-émilion grand cru",
@@ -3287,5 +3291,234 @@
    "champignons"
   ],
   "note": "Grands millésimes : au-delà de 10 ans."
+ },
+ {
+  "name": "Corbières",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/268/corbieres",
+  "garde": {
+   "rouge": [
+    2,
+    5
+   ],
+   "rosé": "jeune",
+   "blanc": [
+    1,
+    3
+   ]
+  },
+  "temp": {
+   "blanc": [
+    12,
+    12
+   ],
+   "rosé": [
+    12,
+    12
+   ],
+   "rouge": [
+    14,
+    18
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "volaille",
+   "grillades",
+   "poisson",
+   "fruits-de-mer",
+   "charcuterie",
+   "champignons",
+   "fromage"
+  ],
+  "note": "Rouge, grands millésimes : au-delà de 10 ans."
+ },
+ {
+  "name": "Minervois",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/273/minervois",
+  "garde": {
+   "rouge": [
+    2,
+    4
+   ],
+   "rosé": "jeune",
+   "blanc": "jeune"
+  },
+  "temp": {
+   "blanc": [
+    10,
+    12
+   ],
+   "rosé": [
+    10,
+    12
+   ],
+   "rouge": [
+    15,
+    17
+   ]
+  },
+  "foods": [
+   "boeuf",
+   "gibier",
+   "poisson",
+   "fruits-de-mer",
+   "champignons",
+   "cuisine-epicee"
+  ],
+  "note": "Rouge, grands millésimes : jusqu’à 8 à 10 ans."
+ },
+ {
+  "name": "Bandol",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/284/bandol",
+  "garde": {
+   "rosé": [
+    1,
+    3
+   ],
+   "blanc": [
+    1,
+    3
+   ],
+   "rouge": [
+    10,
+    15
+   ]
+  },
+  "temp": {
+   "blanc": [
+    11,
+    12
+   ],
+   "rosé": [
+    8,
+    10
+   ],
+   "rouge": [
+    16,
+    18
+   ]
+  },
+  "foods": [
+   "agneau",
+   "gibier",
+   "plats-mijotes",
+   "grillades",
+   "poisson",
+   "fruits-de-mer",
+   "fromage",
+   "dessert",
+   "aperitif"
+  ],
+  "note": "Rouge : parfois plus longtemps."
+ },
+ {
+  "name": "Cahors",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/291/cahors",
+  "garde": {
+   "rouge": [
+    4,
+    8
+   ]
+  },
+  "temp": {
+   "rouge": [
+    17,
+    18
+   ]
+  },
+  "foods": [
+   "volaille",
+   "gibier",
+   "plats-mijotes",
+   "charcuterie",
+   "champignons",
+   "fromage"
+  ],
+  "note": "Grands millésimes : 10 ans et plus."
+ },
+ {
+  "name": "Madiran",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/307/madiran",
+  "garde": {
+   "rouge": [
+    5,
+    10
+   ]
+  },
+  "temp": {
+   "rouge": [
+    16,
+    17
+   ]
+  },
+  "foods": [
+   "volaille",
+   "gibier",
+   "plats-mijotes",
+   "fromage"
+  ],
+  "note": ""
+ },
+ {
+  "name": "Banyuls",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/345/banyuls",
+  "garde": {
+   "rouge": [
+    0,
+    null
+   ],
+   "blanc": [
+    0,
+    null
+   ],
+   "moelleux": [
+    0,
+    null
+   ],
+   "rosé": "jeune"
+  },
+  "temp": {
+   "blanc": [
+    14,
+    15
+   ],
+   "rosé": [
+    14,
+    15
+   ],
+   "rouge": [
+    14,
+    15
+   ]
+  },
+  "foods": [
+   "foie-gras",
+   "fromage",
+   "dessert",
+   "aperitif"
+  ],
+  "note": "Rouge et blanc : se gardent plusieurs dizaines d’années."
+ },
+ {
+  "name": "Pic-saint-loup",
+  "url": "https://www.hachette-vins.com/tout-sur-le-vin/appellations-vins/558/pic-saint-loup",
+  "garde": {
+   "rouge": [
+    4,
+    8
+   ],
+   "rosé": "jeune"
+  },
+  "temp": {},
+  "foods": [
+   "boeuf",
+   "agneau",
+   "gibier",
+   "plats-mijotes",
+   "grillades",
+   "poisson",
+   "fruits-de-mer"
+  ],
+  "note": "Rosé : à boire dans l’année."
  }
 ]
