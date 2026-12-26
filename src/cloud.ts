@@ -1,10 +1,10 @@
 import { deleteApp, initializeApp } from 'firebase/app';
 import { EmailAuthProvider, browserLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, deleteUser, indexedDBLocalPersistence, initializeAuth, onAuthStateChanged, reauthenticateWithCredential, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth';
-import { clearIndexedDbPersistence, collection, connectFirestoreEmulator, doc, getDocsFromServer, initializeFirestore, onSnapshot, persistentLocalCache, persistentMultipleTabManager, setDoc, terminate, waitForPendingWrites, writeBatch } from 'firebase/firestore';
+import { clearIndexedDbPersistence, collection, connectFirestoreEmulator, deleteDoc, doc, getDocsFromServer, initializeFirestore, onSnapshot, persistentLocalCache, persistentMultipleTabManager, setDoc, terminate, waitForPendingWrites, writeBatch } from 'firebase/firestore';
 import { firebaseConfig } from './firebase-config';
-import { diff, nothingKnown, receive, receiveHome, remember, type Op } from './sync';
-import type { AiSettings } from './store';
-import type { Cellar } from './types';
+import { COLS, diff, nothingKnown, receive, receiveHome, remember, type Op } from './sync';
+import { hold, loadHeld, release, type AiSettings } from './store';
+import type { Cellar, Tasting } from './types';
 
 const emulator = import.meta.env.VITE_EMULATOR === '1';
 const fb = initializeApp(emulator ? { apiKey: 'demo', projectId: 'demo-casier', appId: 'demo' } : firebaseConfig);
@@ -74,24 +74,48 @@ export async function checked() { const u = auth.currentUser; if (u && !u.emailV
 export const resetPassword = (email: string) => sendPasswordResetEmail(auth, email);
 
 export type SyncState = 'chargement' | 'ok' | 'attente' | 'hors-ligne';
-export interface Session { save(): void; saveAi(a: AiSettings): void; state(): SyncState; stop(): void }
+export interface Session { save(): void; saveAi(a: AiSettings): void; state(): SyncState; stop(): void;
+  /** Notes du carnet que le compte n'a pas encore confirmées, dans cet onglet. */
+  unsent(): number;
+  /** Vrai si le compte ne connaît pas encore le carnet : les notes restent sur l'appareil. */
+  refused(): boolean }
 
 /** Relie la cave en mémoire au compte. `change` n'est appelé que si un autre appareil a modifié quelque chose. `ai` reçoit la clé du compte, ou `null` une seule fois si le compte n'en a jamais eu. */
-export function connect(uid: string, cellar: () => Cellar, on: { ready(): void; ai(a: AiSettings | null): void; change(): void; state(): void; error(m: string): void }): Session {
+export async function connect(uid: string, cellar: () => Cellar, on: { ready(): void; ai(a: AiSettings | null): void; change(): void; state(): void; error(m: string): void }): Promise<Session> {
+  const held = new Map((await loadHeld(uid).catch(() => [])).map(t => [t.id, t])); let refused = false, resend = held.size > 0;
   const known = nothingKnown(), home = doc(db, 'users', uid), aiDoc = doc(home, 'private', 'ai');
-  const meta = { home: { pending: false, cache: true }, wines: { pending: false, cache: true }, opened: { pending: false, cache: true } };
-  const got = { home: false, wines: false, opened: false, ai: false }; let asked = false; let isReady = false;
+  const meta = { home: { pending: false, cache: true }, wines: { pending: false, cache: true }, opened: { pending: false, cache: true }, tastings: { pending: false, cache: true } };
+  const got = { home: false, wines: false, opened: false, tastings: false, ai: false }; let asked = false; let isReady = false;
   const fail = (e: { code?: string }) => on.error(e.code === 'permission-denied' ? 'Votre compte n’a pas pu enregistrer cette modification.' : e.code === 'resource-exhausted' ? 'Le quota gratuit du jour est atteint. Vos changements partiront plus tard.' : 'La synchronisation a échoué. Vérifiez votre connexion.');
-  const write = (ops: Op[]) => {
-    remember(known, ops);
+  const settled = (id: string, at: number) => { if ((held.get(id)?.at ?? Infinity) <= at) { held.delete(id); void release(uid, id, at).catch(() => {}); } };
+  /** Une note est d'abord gardée sur l'appareil, puis envoyée seule : si le compte la refuse, ni elle ni la sortie de la bouteille ne sont perdues. */
+  const send = ({ id, data }: Op) => {
+    const ref = doc(home, 'tastings', id);
+    if (!data) { if (!refused) deleteDoc(ref).catch(fail); return; }
+    const t = data as Tasting; held.set(id, t); hold(uid, t).catch(() => on.error('Note non enregistrée : la mémoire de l’appareil est peut-être pleine.'));
+    if (!refused) setDoc(ref, t).then(() => settled(id, t.at), e => {
+      // Refusée parce qu'un autre appareil a une version plus récente : celle-ci arrive aussitôt, il n'y a rien à signaler.
+      setTimeout(() => { if (!refused && held.get(id)?.at === t.at) fail(e); }, 1500);
+    });
+  };
+  const write = (all: Op[]) => {
+    remember(known, all); const ops = all.filter(o => o.col !== 'tastings');
+    all.filter(o => o.col === 'tastings').forEach(send);
     for (let i = 0; i < ops.length; i += 100) {
       const b = writeBatch(db);
       for (const o of ops.slice(i, i + 100)) { const ref = o.col === 'home' ? home : doc(home, o.col, o.id); if (o.data) b.set(ref, o.data); else b.delete(ref); }
       b.commit().catch(fail); // Hors ligne, la promesse attend le réseau : on ne bloque jamais l'écran dessus.
     }
   };
-  const save = () => { if (isReady) write(diff(known, cellar())); };
-  const open = () => { if (isReady || !Object.values(got).every(Boolean)) return false; isReady = true; if (!known.home) save(); on.ready(); return true; };
+  const save = () => {
+    if (!isReady) return;
+    write(diff(known, cellar()));
+    const here = new Set(cellar().tastings.map(t => t.id));
+    for (const id of held.keys()) if (!here.has(id)) { held.delete(id); void release(uid, id).catch(() => {}); }
+  };
+  /** Une seule fois, quand la version du compte est connue : renvoie les notes restées sur l'appareil. */
+  const again = () => { if (isReady && resend && !meta.tastings.cache) { resend = false; if (!refused) save(); } };
+  const open = () => { if (isReady || !Object.values(got).every(Boolean)) return false; isReady = true; if (!known.home) save(); on.ready(); again(); return true; };
   const settle = (k: keyof typeof meta, m: { hasPendingWrites: boolean; fromCache: boolean }, changed: boolean, usable = true) => {
     meta[k] = { pending: m.hasPendingWrites, cache: m.fromCache }; if (usable) got[k] = true;
     if (!open() && isReady && changed) on.change();
@@ -103,6 +127,19 @@ export function connect(uid: string, cellar: () => Cellar, on: { ready(): void; 
     onSnapshot(home, opt, s => settle('home', s.metadata, s.exists() && receiveHome(known, cellar(), s.data()), s.exists() || !s.metadata.fromCache), fail),
     ...(['wines', 'opened'] as const).map(c => onSnapshot(collection(home, c), opt, s => settle(c, s.metadata, receive(known, cellar(), c, s.docs.map(d => d.data())), true), fail)),
   ];
+  offs.push(onSnapshot(collection(home, 'tastings'), opt, s => {
+    const changed = receive(known, cellar(), 'tastings', s.docs.map(d => d.data()), [...held.values()]);
+    if (!s.metadata.fromCache) for (const d of s.docs) if (!d.metadata.hasPendingWrites) settled(d.id, d.data().at);
+    settle('tastings', s.metadata, changed); again();
+  }, e => {
+    refused = e.code === 'permission-denied'; if (!refused) fail(e);
+    const changed = receive(known, cellar(), 'tastings', [...known.tastings.values()].map(x => JSON.parse(x)), [...held.values()]);
+    // Déjà sur l'appareil : un autre changement ne doit pas les y réécrire par-dessus la version d'un autre onglet.
+    if (refused) remember(known, [...held.values()].map(t => ({ col: 'tastings', id: t.id, data: { ...t } })));
+    settle('tastings', { hasPendingWrites: false, fromCache: false }, changed);
+  }));
+  // Avec un réseau faible, la cave n'attend pas la réponse sur le carnet.
+  setTimeout(() => { if (got.tastings) return; receive(known, cellar(), 'tastings', [], [...held.values()]); got.tastings = true; if (open()) on.state(); }, 1500);
   // Une clé effacée reste une fiche vide : elle ne doit pas revenir depuis un autre appareil.
   offs.push(onSnapshot(aiDoc, opt, s => {
     const d = s.data(), server = !s.metadata.fromCache;
@@ -110,7 +147,7 @@ export function connect(uid: string, cellar: () => Cellar, on: { ready(): void; 
     asked ||= server; got.ai = true; if (open()) on.state();
   }, () => { got.ai = true; if (open()) on.state(); }));
   const all = () => Object.values(meta);
-  return { save, saveAi: a => { setDoc(aiDoc, { key: a.key, model: a.model }).catch(fail); }, stop: () => offs.forEach(f => f()), state: () => (!isReady ? 'chargement' : all().some(m => m.pending) ? 'attente' : all().some(m => m.cache) ? 'hors-ligne' : 'ok') };
+  return { unsent: () => held.size, refused: () => refused, save, saveAi: a => { setDoc(aiDoc, { key: a.key, model: a.model }).catch(fail); }, stop: () => offs.forEach(f => f()), state: () => (!isReady ? 'chargement' : all().some(m => m.pending) ? 'attente' : all().some(m => m.cache) ? 'hors-ligne' : 'ok') };
 }
 
 const forget = async () => { await terminate(db); const ok = await wipe(8); await deleteApp(fb).catch(() => {}); return ok; };
@@ -129,7 +166,10 @@ export async function logOut() {
 export async function removeAccount(password: string) {
   const u = auth.currentUser!; await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email!, password));
   const home = doc(db, 'users', u.uid), refs = [];
-  for (const c of ['wines', 'opened']) refs.push(...(await getDocsFromServer(collection(home, c))).docs.map(d => d.ref));
+  for (const c of COLS) {
+    // Avant la publication des règles, le compte ne connaît pas le carnet : il n'y a alors rien à y supprimer.
+    try { refs.push(...(await getDocsFromServer(collection(home, c))).docs.map(d => d.ref)); } catch (e) { if (c !== 'tastings' || (e as { code?: string }).code !== 'permission-denied') throw e; }
+  }
   refs.push(doc(home, 'private', 'ai'), home);
   for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
   leaving = true; localStorage.setItem(WIPE, u.uid);

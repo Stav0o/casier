@@ -57,6 +57,11 @@ export async function listModels(key: string): Promise<string[]> {
   return (d.models ?? []).filter((m: { supportedGenerationMethods?: string[] }) => m.supportedGenerationMethods?.includes('generateContent'))
     .map((m: { name: string }) => m.name.replace('models/', '')).filter((n: string) => n.includes('flash') && !/image|tts|audio|live/.test(n));
 }
+/** Réduit la photo jusqu'à ce qu'elle tienne dans `limit` caractères. */
+export async function shrinkTo(file: Blob, limit: number): Promise<string> {
+  for (const max of [1000, 800, 600, 420, 280]) { const s = await shrink(file, max, 0.78); if (s.length <= limit) return s; }
+  throw new Error('Cette image est trop lourde.');
+}
 /** Réduit la photo avant envoi et retire ses métadonnées (dont la position GPS). */
 export async function shrink(file: Blob, max: number, quality = 0.82): Promise<string> {
   const url = URL.createObjectURL(file);

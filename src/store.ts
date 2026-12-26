@@ -1,10 +1,11 @@
-import { del, get, set } from 'idb-keyval';
-import { COLORS, type Cellar, type Color, type LwinRow } from './types';
+import { del, get, set, update } from 'idb-keyval';
+import { COLORS, type Cellar, type Color, type LwinRow, type Tasting } from './types';
 
 export const emptyCellar = (): Cellar => ({
-  version: 1, racks: [{ id: 'a', name: 'Casier A', cols: 6, rows: 5, depth: 1 }], wines: [], opened: [], lastBackup: '',
+  version: 1, racks: [{ id: 'a', name: 'Casier A', cols: 6, rows: 5, depth: 1 }], wines: [], opened: [], tastings: [], lastBackup: '',
 });
-export const loadCellar = async () => (await get<Cellar>('cellar')) ?? emptyCellar();
+/** Une cave enregistrée avant le carnet n'a pas de notes. */
+export const loadCellar = async (): Promise<Cellar> => ({ ...emptyCellar(), ...(await get<Cellar>('cellar')) });
 export const saveCellar = (c: Cellar) => set('cellar', c);
 /** Pendant un transfert, l'ancienne cave locale est gardée de côté jusqu'à ce que le serveur confirme l'avoir reçue. */
 export interface Shelf { uid: string; cellar: Cellar }
@@ -31,6 +32,15 @@ export async function moveAi(uid: string) { await set(aiKey(uid), await loadAi()
 export const saveAi = (a: AiSettings, uid = '') => set(aiKey(uid), a);
 export const forgetAi = (uid: string) => del(aiKey(uid));
 
+/** Notes du carnet écrites ici et pas encore confirmées par le compte. Chaque accès est une seule opération, pour que deux onglets ne s'effacent rien. */
+type Held = Record<string, Tasting>;
+const heldKey = (uid: string) => `carnet-${uid}`;
+export const loadHeld = async (uid: string) => Object.values((await get<Held>(heldKey(uid))) ?? {});
+export const hold = (uid: string, t: Tasting) => update<Held>(heldKey(uid), m => ({ ...m, [t.id]: t }));
+/** Avec `at`, une version plus récente écrite entre-temps est gardée. */
+export const release = (uid: string, id: string, at = Infinity) => update<Held>(heldKey(uid), m => { const n = { ...m }; if (n[id] && n[id].at <= at) delete n[id]; return n; });
+export const forgetHeld = (uid: string) => del(heldKey(uid));
+
 /** La clé IA est stockée à part et n'entre jamais dans la sauvegarde. */
 export const exportCellar = (c: Cellar) => JSON.stringify({ app: 'casier', ...c });
 const rec = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null;
@@ -39,20 +49,24 @@ const TEXT = ['id', 'producer', 'cuvee', 'appellation', 'alcohol', 'format', 'no
 export const validRack = (r: unknown) => rec(r) && typeof r.id === 'string' && typeof r.name === 'string'
   && [r.cols, r.rows, r.depth].every(n => Number.isInteger(n) && (n as number) > 0 && (n as number) <= 30);
 export const validOpened = (o: unknown) => rec(o) && ['wineId', 'title', 'date', 'note'].every(k => typeof o[k] === 'string') && (o.id === undefined || typeof o.id === 'string');
+export const PHOTO_MAX = 250000;
+const photo = (p: unknown) => typeof p === 'string' && (p === '' || p.startsWith('data:image/'));
+export const validTasting = (t: unknown) => rec(t) && ['id', 'wineId', 'title', 'date', 'text'].every(k => typeof t[k] === 'string') && photo(t.photo)
+  && Number.isInteger(t.stars) && (t.stars as number) >= 0 && (t.stars as number) <= 5 && (t.again === null || typeof t.again === 'boolean') && Number.isInteger(t.at);
 export const validWine = (w: unknown) => rec(w) && TEXT.every(k => typeof w[k] === 'string') && [w.vintage, w.from, w.to].every(yearOrNull)
   && (w.color === null || COLORS.includes(w.color as Color)) && (w.origin === 'scan' || w.origin === 'manuel')
   && Number.isInteger(w.qty) && (w.qty as number) >= 0 && Array.isArray(w.slots) && w.slots.every(s => typeof s === 'string')
-  && (w.photo === '' || (w.photo as string).startsWith('data:image/'));
+  && photo(w.photo);
 export function parseBackup(text: string): Cellar {
   let d: unknown;
   try { d = JSON.parse(text); } catch { throw new Error('Ce fichier n’est pas une sauvegarde lisible.'); }
   const ok = rec(d) && d.app === 'casier' && d.version === 1 && Array.isArray(d.racks) && Array.isArray(d.wines) && Array.isArray(d.opened)
     && d.racks.every(validRack)
     && typeof d.lastBackup === 'string' && d.wines.every(validWine)
-    && d.opened.every(validOpened);
+    && d.opened.every(validOpened) && (d.tastings === undefined || (Array.isArray(d.tastings) && d.tastings.every(validTasting)));
   if (!ok) throw new Error('Ce fichier ne vient pas de Casier ou il est abîmé.');
   const { app: _app, ...c } = d as unknown as Cellar & { app: string };
-  return c;
+  return { ...c, tastings: c.tastings ?? [] };
 }
 export function parseLwin(text: string): LwinRow[] {
   let d: unknown;

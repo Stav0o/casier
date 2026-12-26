@@ -1,4 +1,5 @@
 import { cleanAppellation, norm, slotKey, title } from './logic';
+import { removeNote } from './notes';
 import { openedId } from './sync';
 import type { Cellar, Rack, Wine } from './types';
 
@@ -101,12 +102,12 @@ export function openBottle(c: Cellar, id: string, date: string, slot: string | n
   c.opened.unshift(o);
   return { openedId: o.id, wineId: id, slot, index };
 }
-/** Annule une sortie en partant de l'état actuel, pour garder ce qu'un autre appareil a changé entre-temps. */
+/** Annule une sortie et retire sa note, en partant de l'état actuel, pour garder ce qu'un autre appareil a changé entre-temps. */
 export function putBack(c: Cellar, x: Exit): 'ok' | 'a-ranger' | 'deja' | 'supprime' {
   const w = c.wines.find(y => y.id === x.wineId), i = c.opened.findIndex(o => o.id === x.openedId);
   if (i < 0) return 'deja';
   if (!w) return 'supprime';
-  c.opened.splice(i, 1); w.qty++;
+  c.opened.splice(i, 1); removeNote(c, x.openedId); w.qty++;
   if (x.slot === null) return 'ok';
   const [id, col, row, d] = x.slot.split(':'), r = c.racks.find(y => y.id === id);
   if (!r || +col! >= r.cols || +row! >= r.rows || +d! >= r.depth || c.wines.some(y => y.slots.includes(x.slot!))) return 'a-ranger';

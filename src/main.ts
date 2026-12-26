@@ -1,17 +1,18 @@
 import './style.css';
 import { firstFree, layoutRack, usage } from './cabinet';
 import { CAPSULE, Cellar3D } from './cellar3d';
-import { FOODS, STATUS, findGuide, guide, indexLwin, matchLwin, mixedColors, occupied, pairings, resizeRack, slotKey, title, windowFor, windowText, type LwinIndex, type Status } from './logic';
+import { FOODS, STATUS, findGuide, guide, indexLwin, matchLwin, mixedColors, occupied, resizeRack, slotKey, title, tonight, windowFor, windowText, type LwinIndex, type Status } from './logic';
 import { conflicts, findSame, groupSlots, mergeInto, openBottle, placeAll, putBack, unplace, type Exit } from './moves';
-import { listModels, readLabel, shrink } from './scan';
+import { TEXT_MAX, isBlank, journal, keepNotes, rebuy, removeNote, setNote, type Draft, type Entry } from './notes';
+import { listModels, readLabel, shrink, shrinkTo } from './scan';
 import { firebaseConfig } from './firebase-config';
 import { adopt } from './sync';
 import { lwinDetail } from './lwin-fr';
-import { dropShelved, emptyCellar, exportCellar, forgetAi, getFlag, moveAi, shelved, loadAi, loadCellar, loadLwin, lwinCount, parseBackup, parseLwin, saveAi, saveCellar, saveLwin, setFlag, shelveCellar, unshelveWine, type AiSettings } from './store';
+import { PHOTO_MAX, dropShelved, emptyCellar, exportCellar, forgetAi, forgetHeld, getFlag, moveAi, shelved, loadAi, loadCellar, loadHeld, loadLwin, lwinCount, parseBackup, parseLwin, saveAi, saveCellar, saveLwin, setFlag, shelveCellar, unshelveWine, type AiSettings } from './store';
 import type { Session, SyncState, User } from './cloud';
 import { COLORS, type Cellar, type Color, type Rack, type Wine } from './types';
 
-type View = 'cave' | 'boire' | 'scan' | 'accords' | 'reglages';
+type View = 'cave' | 'boire' | 'scan' | 'carnet' | 'reglages';
 const app = document.querySelector<HTMLDivElement>('#app')!;
 /** Sans projet Firebase configuré, l'app fonctionne comme avant, sur l'appareil seulement. */
 const cloud = firebaseConfig.apiKey || import.meta.env.VITE_EMULATOR === '1' ? await import('./cloud') : null;
@@ -22,6 +23,8 @@ let view: View = 'cave', placing: string | null = null, highlight: string | null
 let scene: Cellar3D | null = null;
 /** Vue Cave : casier cadré (null = tous), porte ouverte, repère mis en valeur, dernier vin visé. */
 let focus: string | null = null, door = false, mark: 'boire' | 'vite' | null = null, aimed = '';
+/** Carnet : filtre choisi et nombre de bouteilles affichées. */
+let pages: { only: 'tout' | 'notees' | 'racheter'; shown: number } = { only: 'tout', shown: 30 };
 /** Dernière place touchée pour ranger : le reste du carton continue à partir d'elle. */
 let touched: string | null = null;
 const year = new Date().getFullYear();
@@ -32,16 +35,18 @@ const newId = () => crypto.randomUUID();
 const save = async () => { if (session) { session.save(); return; } try { await saveCellar(cellar); } catch { toast('Enregistrement impossible : la mémoire de l’appareil est peut-être pleine.'); } };
 const stock = () => cellar.wines.filter(w => w.qty > 0);
 
-/** Message bref. Avec `undo`, il reste plus longtemps et propose « Annuler ». */
-function toast(t: string, undo?: () => void) {
+/** Message bref. Avec des boutons, il reste plus longtemps. */
+function toast(t: string, acts: [string, () => void][] = []) {
   document.querySelector('.toast')?.remove();
-  const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.innerHTML = `<span>${h(t)}</span>${undo ? '<button>Annuler</button>' : ''}`; document.body.append(d); setTimeout(() => d.remove(), undo ? 10000 : 5000);
-  if (undo) $('button', d).onclick = () => { d.remove(); undo(); };
+  const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.innerHTML = `<span>${h(t)}</span>${acts.length ? `<div>${acts.map(([n]) => `<button>${n}</button>`).join('')}</div>` : ''}`; document.body.append(d); setTimeout(() => d.remove(), acts.length ? 10000 : 5000);
+  d.querySelectorAll('button').forEach((b, i) => (b.onclick = () => { d.remove(); acts[i]![1](); }));
 }
-function sheet(html: string, cls = '') {
+/** `leave` : demandé avant de fermer par le bouton, le fond ou la touche Échap. */
+function sheet(html: string, cls = '', leave = () => true) {
   const d = document.createElement('dialog'); d.className = `sheet ${cls}`; d.innerHTML = `<button class="close" aria-label="Fermer">Fermer</button>${html}`;
-  document.body.append(d); d.addEventListener('close', () => { d.remove(); setTimeout(refresh); }); $('.close', d).onclick = () => d.close();
-  d.addEventListener('click', e => { if (e.target === d) d.close(); }); d.showModal(); return d;
+  document.body.append(d); d.addEventListener('close', () => { d.remove(); setTimeout(refresh); }); $('.close', d).onclick = () => { if (leave()) d.close(); };
+  d.addEventListener('cancel', e => { if (!leave()) e.preventDefault(); });
+  d.addEventListener('click', e => { if (e.target === d && leave()) d.close(); }); d.showModal(); return d;
 }
 const dot = (c: Color | null) => `<i class="dot" style="background:${CAPSULE[c ?? 'inconnue']}"></i>`;
 function row(w: Wine) {
@@ -61,10 +66,10 @@ const showSync = () => { const e = document.querySelector('#sync'); if (e && ses
 function render() {
   if (view !== 'cave' || (list && !placing)) { scene?.dispose(); scene = null; }
   stale = false;
-  const tabs: [View, string][] = [['cave', 'Cave'], ['boire', 'À boire'], ['scan', 'Scanner'], ['accords', 'Accords'], ['reglages', 'Réglages']];
+  const tabs: [View, string][] = [['cave', 'Cave'], ['boire', 'Ce soir'], ['scan', 'Scanner'], ['carnet', 'Carnet'], ['reglages', 'Réglages']];
   app.innerHTML = `<main class="${view}"></main><nav>${tabs.map(([v, t]) => `<button data-v="${v}" ${v === view ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav>`;
   document.querySelectorAll<HTMLElement>('nav button').forEach(b => (b.onclick = () => { view = b.dataset.v as View; placing = null; highlight = null; mark = null; render(); }));
-  ({ cave, boire, scan, accords, reglages })[view](); bindRows();
+  ({ cave, boire, scan, carnet, reglages })[view](); bindRows();
 }
 
 const many = (n: number, one: string, more = one + 's') => `${n} ${n > 1 ? more : one}`;
@@ -155,15 +160,16 @@ async function fillUp(p: Wine, seen: Rack[], after: string | null) {
   await save(); render();
   const at = rows.length === 1 ? ` : ${line(id!, rows[0]!.row, +d!)}` : '';
   toast(left ? `${many(slots.length, 'bouteille rangée', 'bouteilles rangées')}. ${left > 1 ? `Les ${left} autres restent` : 'La dernière reste'} dans « À ranger ».` : `${many(slots.length, 'bouteille rangée', 'bouteilles rangées')}${at}.`,
-    async () => { unplace(cellar, p.id, slots); if (cellar.wines.some(w => w.id === p.id)) { placing = p.id; view = 'cave'; } await save(); render(); });
+    [['Annuler', async () => { unplace(cellar, p.id, slots); if (cellar.wines.some(w => w.id === p.id)) { placing = p.id; view = 'cave'; } await save(); render(); }]]);
 }
-/** Sort une bouteille précise, puis laisse le temps d'annuler. */
+/** Sort une bouteille précise, puis laisse le temps de la noter ou d'annuler. */
 async function take(w: Wine, slot: string | null) {
   const x = openBottle(cellar, w.id, today(), slot);
   if (!x) { render(); toast('Cette bouteille n’est plus à cet endroit. Rien n’a été changé.'); return; }
-  await save(); render(); toast(`Bouteille sortie${slot ? ` : ${where(slot)}` : ''}.`, () => void restore(x));
+  await save(); render(); toast(`Bouteille sortie${slot ? ` : ${where(slot)}` : ''}.`, [['Noter', () => note(x.openedId, () => void restore(x))], ['Annuler', () => void restore(x)]]);
 }
 async function restore(x: Exit) {
+  if (cellar.tastings.some(t => t.id === x.openedId) && !confirm('Remettre la bouteille en cave ? Votre note sur cette bouteille sera effacée.')) return;
   const r = putBack(cellar, x); if (r === 'ok' || r === 'a-ranger') await save(); render();
   toast(r === 'ok' ? `C’est annulé. La bouteille est de retour${x.slot ? ` : ${where(x.slot)}` : ''}.` : r === 'a-ranger' ? 'C’est annulé. Sa place n’est plus libre : la bouteille est dans « À ranger ».'
     : r === 'supprime' ? 'Impossible d’annuler : ce vin a été supprimé de la cave.' : 'Cette sortie n’est plus dans l’historique. Rien n’a été changé.');
@@ -175,17 +181,86 @@ function choose(w: Wine) {
   d.querySelectorAll<HTMLElement>('[data-slot]').forEach(b => (b.onclick = () => { d.close(); void take(w, b.dataset.slot || null); }));
 }
 
+/** Où prendre la bouteille, en toutes lettres. */
+function spot(w: Wine) {
+  const t = w.slots.length ? where(w.slots[0]!) : 'pas encore rangée', more = w.slots.length - 1;
+  return `${t[0]?.toUpperCase() ?? ''}${t.slice(1)}${more > 0 ? `, et ${many(more, 'autre')}` : ''}`;
+}
+/** « Ce soir » : toute la cave par urgence, ou seulement les vins que le guide accorde au plat choisi. */
 function boire() {
-  const groups: Status[] = ['vite', 'boire', 'depasse', 'garder', 'inconnu'];
-  $('main').innerHTML = `<header><h1>Que boire en ${year} ?</h1><p>Repères de garde par appellation. Ils ne tiennent compte ni de la cuvée, ni de la qualité du millésime.</p></header>` +
-    (groups.map(s => { const l = stock().filter(w => windowFor(w, year).status === s).sort((a, b) => (windowFor(a, year).to ?? 9999) - (windowFor(b, year).to ?? 9999)); return l.length ? `<section><h2>${STATUS[s]}</h2>${l.map(row).join('')}</section>` : ''; }).join('') || '<p>Aucune bouteille pour l’instant. Scannez une étiquette pour commencer.</p>');
+  const { groups, outside } = tonight(cellar.wines, year, food), dish = FOODS[food];
+  const card = (w: Wine) => { const e = findGuide(w.appellation)!; return `<article class="card">${row(w)}<p class="fine">${h(dish)} : accord du guide pour ${h(e.name)}.${mixedColors(e) ? ' La source ne précise pas pour quelle couleur.' : ''}</p><div class="foot"><span>${h(spot(w))}</span><button data-out="${h(w.id)}" aria-label="${h(`Sortir ${title(w)}`)}">Sortir</button></div></article>`; };
+  const heads: Record<Status, string> = { ...STATUS, inconnu: 'Garde non renseignée', garder: 'À garder, mieux vaut attendre' };
+  $('main').innerHTML = `<header><h1>Ce soir, j’ouvre quoi ?</h1><p>${food ? 'Les plus pressées d’abord.' : 'Choisissez un plat, ou parcourez votre cave : les plus pressées d’abord.'}</p></header>
+    <div class="chips dishes" role="group" aria-label="Plat">${food ? `<button data-f="${food}" aria-pressed="true">${dish}</button><button data-f="">Changer de plat</button>` : Object.entries(FOODS).map(([k, t]) => `<button data-f="${k}" aria-pressed="false">${t}</button>`).join('')}</div>
+    ${groups.map(g => `<section><h2>${heads[g.status]}</h2>${g.wines.map(food ? card : row).join('')}</section>`).join('') || `<p>${!stock().length ? 'Aucune bouteille pour l’instant. Scannez une étiquette pour commencer.' : 'Aucune bouteille de votre cave n’a cet accord dans le guide.'}</p>`}
+    ${outside ? `<p class="fine">${outside > 1 ? `${outside} vins de votre cave ne sont pas dans le guide : ils ne sont pas proposés ici.` : '1 vin de votre cave n’est pas dans le guide : il n’est pas proposé ici.'}</p>` : ''}
+    ${groups.length ? '<p class="fine">Repères de garde et accords donnés par appellation. Ils ne tiennent compte ni de la cuvée, ni de la qualité du millésime.</p>' : ''}`;
+  document.querySelectorAll<HTMLElement>('[data-f]').forEach(b => (b.onclick = () => { food = food === b.dataset.f ? '' : b.dataset.f!; render(); scrollTo(0, 0); }));
+  document.querySelectorAll<HTMLElement>('[data-out]').forEach(b => (b.onclick = () => { const w = cellar.wines.find(x => x.id === b.dataset.out); if (w) choose(w); }));
 }
 
-function accords() {
-  const hits = food ? stock().filter(w => pairings(w).includes(food)) : [];
-  $('main').innerHTML = `<header><h1>Que mangez-vous ?</h1></header><div class="chips">${Object.entries(FOODS).map(([k, t]) => `<button data-f="${k}" aria-pressed="${k === food}">${t}</button>`).join('')}</div>
-    ${food ? `<section><h2>Dans votre cave</h2>${hits.map(row).join('') || '<p>Aucune bouteille de votre cave n’a cet accord dans le guide.</p>'}</section>${hits.length ? '<p class="fine">Accords donnés par appellation. Pour celles qui existent en plusieurs couleurs, la source ne précise pas toujours laquelle : ouvrez la fiche pour vérifier.</p>' : ''}` : ''}`;
-  document.querySelectorAll<HTMLElement>('[data-f]').forEach(b => (b.onclick = () => { food = food === b.dataset.f ? '' : b.dataset.f!; render(); }));
+const day = (s: string) => { const d = new Date(`${s}T12:00`); return Number.isNaN(+d) ? s : d.toLocaleDateString('fr', { day: 'numeric', month: 'long', year: 'numeric' }); };
+const stars = (n: number) => (n ? `<span class="stars" role="img" aria-label="${n} ${n > 1 ? 'étoiles' : 'étoile'} sur 5">${'★'.repeat(n)}<i>${'☆'.repeat(5 - n)}</i></span>` : '');
+/** Une bouteille ouverte et sa note. Sur la fiche du vin (`own`), le nom est déjà affiché. */
+function entry(e: Entry, own = false) {
+  const n = e.note;
+  return `<article class="card entry">${n?.photo ? `<img src="${h(n.photo)}" alt="Photo de la dégustation" loading="lazy">` : ''}<div>${own ? '' : `<b>${h(e.title)}</b>`}<small>Ouverte le ${h(day(e.date))}</small>${n ? `${stars(n.stars)}${n.text ? `<p class="said">${h(n.text)}</p>` : ''}${n.again === null ? '' : `<p class="again ${n.again ? 'yes' : ''}">${n.again ? 'À racheter' : 'À ne pas racheter'}</p>`}` : ''}</div>
+    <div class="foot">${!own && cellar.wines.some(w => w.id === e.wineId) ? `<button data-wine="${h(e.wineId)}" class="quiet">Fiche du vin</button>` : ''}<button data-note="${h(e.id)}">${n ? 'Modifier la note' : 'Ajouter une note'}</button></div></article>`;
+}
+const LOCAL_NOTES = 'Vos notes sont gardées sur cet appareil seulement, pour l’instant. Elles rejoindront votre compte après la prochaine mise en ligne de Casier.';
+function carnet() {
+  const all = journal(cellar), lists = { tout: all, notees: all.filter(e => e.note), racheter: rebuy(cellar) }, l = lists[pages.only];
+  const names = { tout: 'Toutes', notees: 'Notées', racheter: 'À racheter' }, empty = { tout: '', notees: 'Aucune note pour l’instant. Touchez « Toutes », puis « Ajouter une note ».', racheter: 'Aucun vin à racheter pour l’instant. Répondez « Oui » à « À racheter ? » dans une note.' };
+  $('main').innerHTML = `<header><h1>Carnet</h1><p>${all.length ? many(all.length, 'bouteille ouverte', 'bouteilles ouvertes') : 'Les bouteilles que vous sortez de la cave arrivent ici. Vous pourrez y noter votre avis.'}</p></header>
+    ${session?.refused() && session.unsent() ? `<p class="notice">${LOCAL_NOTES}</p>` : ''}
+    ${all.length ? `<div class="chips" role="group" aria-label="Afficher">${(['tout', 'notees', 'racheter'] as const).map(k => `<button data-only="${k}" aria-pressed="${pages.only === k}">${names[k]} <small>${lists[k].length}</small></button>`).join('')}</div>` : ''}
+    <section>${l.slice(0, pages.shown).map(e => entry(e)).join('') || (all.length ? `<p>${empty[pages.only]}</p>` : '')}</section>${l.length > pages.shown ? '<button id="more">Afficher la suite</button>' : ''}`;
+  document.querySelectorAll<HTMLElement>('[data-only]').forEach(b => (b.onclick = () => { pages = { only: b.dataset.only as keyof typeof lists, shown: 30 }; render(); }));
+  document.querySelectorAll<HTMLElement>('[data-note]').forEach(b => (b.onclick = () => note(b.dataset.note!)));
+  $('#more')?.addEventListener('click', () => { pages.shown += 30; render(); });
+}
+/** Note d'une bouteille ouverte. `undo` : la sortie vient d'avoir lieu et peut encore être annulée. */
+function note(id: string, undo?: () => void) {
+  const e = journal(cellar).find(x => x.id === id); if (!e) { render(); toast('Cette sortie n’est plus dans l’historique.'); return; }
+  const old = e.note, draft: Draft = { stars: old?.stars ?? 0, text: old?.text ?? '', photo: old?.photo ?? '', again: old?.again ?? null }, first = JSON.stringify(draft);
+  let done = false, reading = false;
+  const d = sheet(`<h2>Votre avis</h2><p>${h(e.title)}<br><span class="fine">Ouverte le ${h(day(e.date))}. Tout est facultatif.</span></p>
+    <form><div class="rate" role="group" aria-label="Étoiles">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-star="${n}" aria-label="${n} ${n > 1 ? 'étoiles' : 'étoile'} sur 5">★</button>`).join('')}</div>
+    <label>Quelques mots<textarea name="text" rows="3" maxlength="${TEXT_MAX}">${h(draft.text)}</textarea></label>
+    <div id="shot"></div>
+    <div class="ask" role="group" aria-label="À racheter ?"><span>À racheter ?</span><button type="button" data-again="1">Oui</button><button type="button" data-again="">Non</button></div>
+    <p class="error" role="alert"></p><button class="primary">Enregistrer</button></form>${old ? '<button id="wipe" class="danger">Effacer la note</button>' : ''}`, '', () => (!reading && JSON.stringify(draft) === first) || confirm('Quitter sans enregistrer votre note ?'));
+  const err = $('.error', d), ok = $<HTMLButtonElement>('form .primary', d);
+  const paint = () => {
+    d.querySelectorAll<HTMLElement>('[data-star]').forEach(b => { const n = +b.dataset.star!; b.classList.toggle('on', n <= draft.stars); b.setAttribute('aria-pressed', String(n === draft.stars)); });
+    d.querySelectorAll<HTMLElement>('[data-again]').forEach(b => b.setAttribute('aria-pressed', String(draft.again === !!b.dataset.again)));
+  };
+  const frame = () => {
+    $('#shot', d).innerHTML = `${draft.photo ? `<img class="photo" src="${h(draft.photo)}" alt="Votre photo">` : ''}<label class="alt">${reading ? 'Lecture de la photo…' : draft.photo ? 'Changer la photo' : 'Ajouter une photo'}<input type="file" accept="image/*"></label>${draft.photo ? '<button type="button" id="nophoto" class="danger">Retirer la photo</button>' : ''}`;
+    ok.disabled = reading; $('#nophoto', d)?.addEventListener('click', () => { draft.photo = ''; frame(); });
+    $<HTMLInputElement>('#shot input', d).onchange = async ev => {
+      const f = (ev.target as HTMLInputElement).files?.[0]; if (!f || reading) return;
+      reading = true; err.textContent = ''; frame();
+      try { draft.photo = await shrinkTo(f, PHOTO_MAX); } catch (er) { err.textContent = (er as Error).message; }
+      reading = false; frame();
+    };
+  };
+  paint(); frame();
+  d.querySelectorAll<HTMLElement>('[data-star]').forEach(b => (b.onclick = () => { const n = +b.dataset.star!; draft.stars = draft.stars === n ? 0 : n; paint(); }));
+  d.querySelectorAll<HTMLElement>('[data-again]').forEach(b => (b.onclick = () => { const v = !!b.dataset.again; draft.again = draft.again === v ? null : v; paint(); }));
+  $<HTMLTextAreaElement>('[name=text]', d).oninput = ev => { draft.text = (ev.target as HTMLTextAreaElement).value; };
+  const end = async (t: string) => { done = true; d.close(); await save(); render(); toast(t, undo ? [['Annuler la sortie', undo]] : []); };
+  $('form', d).onsubmit = ev => {
+    ev.preventDefault(); if (reading) return;
+    draft.text = draft.text.trim();
+    if (isBlank(draft)) { err.textContent = old ? 'La note est vide. Pour la supprimer, touchez « Effacer la note ».' : 'Mettez au moins des étoiles, un mot, une photo ou une réponse à « À racheter ? ».'; return; }
+    if (!setNote(cellar, id, draft)) { done = true; d.close(); render(); toast('Cette sortie n’est plus dans l’historique. La note n’a pas été enregistrée.'); return; }
+    void end(session?.refused() ? 'Note enregistrée sur cet appareil.' : 'Note enregistrée.');
+  };
+  $('#wipe', d)?.addEventListener('click', () => { if (!confirm('Effacer votre avis et votre photo ? La bouteille reste dans le carnet.')) return; removeNote(cellar, id); void end('Note effacée.'); });
+  // Refermer sans noter ne doit pas faire perdre la possibilité d'annuler la sortie.
+  if (undo) d.addEventListener('close', () => { if (!done) toast('Bouteille sortie. Vous pourrez la noter plus tard dans « Carnet ».', [['Annuler la sortie', undo]]); });
 }
 
 function scan() {
@@ -265,13 +340,16 @@ function already(n: Wine, same: Wine[], create: () => void, done: () => void) {
 function showWine(id: string, slot: string | null = null) {
   const w = cellar.wines.find(x => x.id === id); if (!w) return;
   const x = windowFor(w, year), g = findGuide(w.appellation), t = g?.temp[w.color === 'moelleux' || w.color === 'effervescent' ? 'blanc' : w.color ?? ''];
+  const past = journal(cellar).filter(e => e.wineId === w.id);
   const src = g ? `<a href="${h(g.url)}" target="_blank" rel="noopener noreferrer">Source : Hachette Vins, ${h(g.name)}</a>` : '';
   const why = x.source === 'vous' ? 'Saisi par vous.' : x.source === 'guide' ? `Repère d’appellation. ${h(g!.note)} ${src}` : !g ? 'Cette appellation n’est pas dans le guide. Vous pouvez saisir vos propres dates.' : !w.color ? 'Précisez le type de vin pour obtenir un repère.' : !w.vintage && g.garde[w.color] ? 'Précisez le millésime pour obtenir un repère.' : `La source ne donne pas de garde pour ce type de vin. ${src}`;
   const d = sheet(`${w.photo ? `<img class="photo" src="${h(w.photo)}" alt="Étiquette">` : ''}<h2>${h(title(w))}</h2><p>${dot(w.color)} ${h([w.appellation, w.vintage, w.color].filter(Boolean).join(' · '))}</p>
     <section class="open ${x.status}"><h3>${STATUS[x.status]}</h3><p class="years">${h(windowText(x))}</p><p class="fine">${why}</p></section>
     <section><h3>Avec quoi</h3>${g?.foods.length ? `<p>${g.foods.map(f => FOODS[f]).join(', ')}.</p><p class="fine">${mixedColors(g) ? 'Accords de l’appellation, toutes couleurs confondues. ' : ''}${src}</p>` : '<p>Non renseigné</p>'}${t ? `<p>Servir ${t[0] === t[1] ? `à ${t[0]}` : `entre ${t[0]} et ${t[1]}`} °C.</p>` : ''}</section>
     <section><h3>Bouteilles</h3><p>${w.qty} en cave, ${w.slots.length} rangée${w.slots.length > 1 ? 's' : ''}.${w.price ? ` Payé ${h(w.price)} €.` : ''}</p>${w.notes ? `<p>${h(w.notes)}</p>` : ''}<p class="fine">${w.origin === 'scan' ? 'Lu sur l’étiquette et confirmé par vous.' : 'Saisi par vous.'} ${w.lwin ? `LWIN ${h(w.lwin)}.` : ''}</p></section>
+    ${past.length ? `<section class="past"><h3>Vos avis</h3>${past.map(e => entry(e, true)).join('')}</section>` : ''}
     <div class="actions">${w.qty ? `${slot ? `<p class="fine">Bouteille touchée : ${h(where(slot))}.</p>` : ''}<button class="primary" id="open">${slot || w.qty === 1 ? 'J’ai ouvert cette bouteille' : 'J’ai ouvert une bouteille'}</button>` : ''}${w.slots.length ? '<button id="where">Voir dans la cave</button><button id="move">Déplacer</button>' : ''}<button id="edit">Modifier</button><button id="del" class="danger">Supprimer</button></div>`);
+  d.querySelectorAll<HTMLElement>('[data-note]').forEach(b => (b.onclick = () => { d.close(); note(b.dataset.note!); }));
   const on = (s: string, f: () => void) => d.querySelector(s)?.addEventListener('click', () => { d.close(); f(); });
   on('#open', () => { if (slot) void take(w, slot); else choose(w); });
   on('#where', () => { highlight = w.id; mark = null; view = 'cave'; list = false; render(); });
@@ -285,8 +363,7 @@ function reglages() {
     <section><h2>Casiers</h2>${cellar.racks.map(r => `<button class="row" data-rack="${h(r.id)}"><span><b>${h(r.name)}</b><small>${r.cols} colonnes, ${r.rows} rangées, ${r.depth} en profondeur</small></span></button>`).join('')}<button id="addrack">Ajouter un casier</button></section>
     <section><h2>Scan par IA</h2><label>Clé Gemini<input id="key" type="password" autocomplete="off" value="${h(ai.key)}"></label><label>Modèle<input id="model" list="models" value="${h(ai.model)}"><datalist id="models"></datalist></label><button id="test">Enregistrer et tester</button><p class="fine">${user ? 'En l’enregistrant ici, vous l’ajoutez à votre compte : elle vous suit sur tous vos appareils. Elle n’est jamais incluse dans la copie de secours.' : 'La clé reste sur cet appareil et n’est jamais incluse dans la sauvegarde.'} <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Créer une clé gratuite</a></p></section>
     <section><h2>${user ? 'Copie de secours' : 'Sauvegarde'}</h2><p>${user ? 'Facultatif : votre cave est déjà enregistrée dans votre compte.' : `${cellar.lastBackup ? `Dernière sauvegarde : ${h(cellar.lastBackup)}.` : 'Aucune sauvegarde pour l’instant.'} Le téléphone peut effacer les données locales, alors gardez une copie dans vos fichiers.`}</p><button id="export">${user ? 'Télécharger une copie' : 'Sauvegarder ma cave'}</button><label class="alt">Restaurer une sauvegarde<input id="import" type="file" accept=".json,application/json"></label></section>
-    <section><h2>Base LWIN</h2><p>${lwinTotal ? `${lwinTotal.toLocaleString('fr')} vins chargés.` : 'Pas encore chargée. Le scan fonctionne sans elle, mais l’identité du vin n’est pas recoupée.'}</p><button id="getlw">${lwinTotal ? 'Recharger LWIN' : 'Charger LWIN'}</button><label class="alt">Utiliser mon propre fichier lwin.json<input id="lw" type="file" accept=".json,application/json"></label><p class="fine">LWIN, par Liv-ex, licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Modifié : colonnes réduites, spiritueux, coffrets et fiches supprimées retirés. Environ 5 Mo à télécharger, de préférence en Wi-Fi.</p></section>
-    ${cellar.opened.length ? `<section><h2>Bouteilles ouvertes</h2>${cellar.opened.slice(0, 50).map(o => `<p>${h(o.date)} : ${h(o.title)}</p>`).join('')}</section>` : ''}`;
+    <section><h2>Base LWIN</h2><p>${lwinTotal ? `${lwinTotal.toLocaleString('fr')} vins chargés.` : 'Pas encore chargée. Le scan fonctionne sans elle, mais l’identité du vin n’est pas recoupée.'}</p><button id="getlw">${lwinTotal ? 'Recharger LWIN' : 'Charger LWIN'}</button><label class="alt">Utiliser mon propre fichier lwin.json<input id="lw" type="file" accept=".json,application/json"></label><p class="fine">LWIN, par Liv-ex, licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Modifié : colonnes réduites, spiritueux, coffrets et fiches supprimées retirés. Environ 5 Mo à télécharger, de préférence en Wi-Fi.</p></section>`;
   bindAccount();
   document.querySelectorAll<HTMLElement>('[data-rack]').forEach(b => (b.onclick = () => rack(cellar.racks.find(r => r.id === b.dataset.rack)!)));
   $('#addrack').onclick = () => rack({ id: newId(), name: `Casier ${String.fromCharCode(65 + cellar.racks.length)}`, cols: 6, rows: 5, depth: 1 }, true);
@@ -305,7 +382,7 @@ function reglages() {
     } catch { cellar.lastBackup = before; }
   };
   const read = (s: string, f: (t: string) => Promise<void>) => ($<HTMLInputElement>(s).onchange = async e => { const x = (e.target as HTMLInputElement).files?.[0]; if (!x) return; try { await f(await x.text()); } catch (er) { toast((er as Error).message); } });
-  read('#import', async t => { const c = parseBackup(t); if (!confirm(`Remplacer la cave actuelle par cette sauvegarde (${c.wines.length} vins) ?`)) return; cellar = c; await save(); render(); toast('Cave restaurée.'); });
+  read('#import', async t => { const c = parseBackup(t); if (!confirm(`Remplacer la cave actuelle par cette sauvegarde (${c.wines.length} vins) ?${cellar.tastings.length ? ' Les notes de votre carnet seront gardées.' : ''}`)) return; keepNotes(c, cellar.tastings); cellar = c; await save(); render(); toast('Cave restaurée.'); });
   const useLwin = async (t: string) => { const n = parseLwin(t).length; await saveLwin(t, n); lwinTotal = n; lwinReady = null; if (view === 'reglages') render(); toast('Base LWIN chargée.'); };
   read('#lw', useLwin);
   $<HTMLButtonElement>('#getlw').onclick = async e => {
@@ -355,11 +432,13 @@ function bindAccount() {
   if (user && !user.emailVerified) cloud!.checked().then(ok => { if (ok) $('#mail')?.remove(); }).catch(() => { /* hors ligne : la demande reste affichée */ });
   $('#logout')?.addEventListener('click', async () => {
     if (!(await cloud!.allSent()) && !confirm('Des changements ne sont pas encore envoyés et seront perdus. Se déconnecter quand même ?')) return;
+    const kept = (await loadHeld(user!.uid)).length;
+    if (kept && !confirm(`${kept > 1 ? `${kept} notes du carnet sont seulement sur cet appareil et seront perdues` : 'Une note du carnet est seulement sur cet appareil et sera perdue'}. Pour ne rien perdre, annulez, puis touchez « Télécharger une copie » dans les réglages. Se déconnecter quand même ?`)) return;
     const uid = user!.uid; session?.stop();
     try { await leave(uid, await cloud!.logOut()); } catch (e) { toast(cloud!.explain(e)); await enter(user!); }
   });
   $('#leave')?.addEventListener('click', () => {
-    const d = sheet(`<h2>Supprimer votre compte ?</h2><p>Votre cave, vos photos, votre historique et votre clé Gemini seront effacés définitivement, sur tous vos appareils.</p><form><label>Mot de passe<input name="pw" type="password" autocomplete="current-password" required></label><p class="error" role="alert"></p><button class="primary">Supprimer définitivement</button></form>`);
+    const d = sheet(`<h2>Supprimer votre compte ?</h2><p>Votre cave, vos photos, votre historique, votre carnet et votre clé Gemini seront effacés définitivement, sur tous vos appareils.</p><form><label>Mot de passe<input name="pw" type="password" autocomplete="current-password" required></label><p class="error" role="alert"></p><button class="primary">Supprimer définitivement</button></form>`);
     $('form', d).onsubmit = async e => {
       e.preventDefault(); const b = $<HTMLButtonElement>('form button', d), uid = user!.uid; b.disabled = true;
       try { await leave(uid, await cloud!.removeAccount($<HTMLInputElement>('[name=pw]', d).value)); }
@@ -368,7 +447,7 @@ function bindAccount() {
   });
 }
 
-const clearLocal = async (uid: string) => { await forgetAi(uid); await dropShelved(uid); };
+const clearLocal = async (uid: string) => { await forgetAi(uid); await forgetHeld(uid); await dropShelved(uid); };
 /** Efface de l'appareil tout ce qui appartient au compte. */
 async function leave(uid: string, wiped: boolean) {
   session?.stop(); cellar = emptyCellar(); await clearLocal(uid);
@@ -403,7 +482,7 @@ async function enter(u: User) {
   user = u; cellar = emptyCellar(); ai = await loadAi(u.uid); view = 'cave';
   app.innerHTML = '<main><header><h1>Chargement de votre cave…</h1><p>La première fois sur un appareil, une connexion à Internet est nécessaire.</p></header></main>';
   cloud!.watch(u.uid, async () => { session?.stop(); cellar = emptyCellar(); await clearLocal(u.uid); location.reload(); });
-  session = cloud!.connect(u.uid, () => cellar, { ready: () => { render(); void offerLocal(u.uid).then(() => offerKey(u.uid)); void settleTransfer(u.uid); }, ai: a => void receiveAi(u.uid, a), change: () => { stale = true; refresh(); }, state: showSync, error: toast });
+  session = await cloud!.connect(u.uid, () => cellar, { ready: () => { render(); void offerLocal(u.uid).then(() => offerKey(u.uid)); void settleTransfer(u.uid); }, ai: a => void receiveAi(u.uid, a), change: () => { stale = true; refresh(); }, state: showSync, error: toast });
 }
 /** Une clé saisie quand elle restait sur l'appareil ne part dans le compte qu'avec l'accord de l'utilisateur. */
 let keyUnsent = false;
