@@ -1,4 +1,5 @@
 import type { Cellar, Opened, Rack, Tasting, Wine } from './types';
+import { replaceNote } from './notes';
 import { emptyCellar, validOpened, validRack, validTasting, validWine } from './store';
 
 export type Home = { racks: Rack[]; lastBackup: string };
@@ -14,10 +15,10 @@ const canon = (x: unknown): string => JSON.stringify(x, (_k, v) =>
 const homeOf = (c: Cellar): Home => ({ racks: c.racks, lastBackup: c.lastBackup });
 const WINE_KEYS = ['id', 'producer', 'cuvee', 'appellation', 'vintage', 'color', 'alcohol', 'format', 'qty', 'slots', 'notes', 'price', 'photo', 'lwin', 'origin', 'from', 'to', 'addedAt'] as const;
 const OPENED_KEYS = ['id', 'wineId', 'title', 'date', 'note'] as const;
-const TASTING_KEYS = ['id', 'wineId', 'title', 'date', 'stars', 'text', 'photo', 'again', 'at'] as const;
+const TASTING_KEYS = ['id', 'wineId', 'title', 'date', 'stars', 'text', 'photo', 'again', 'at', 'food', 'dish'] as const;
 const KEYS = { wines: WINE_KEYS, opened: OPENED_KEYS, tastings: TASTING_KEYS }, VALID = { wines: validWine, opened: validOpened, tastings: validTasting };
 type Doc = Wine | Opened | Tasting;
-const only = (o: object, keys: readonly string[]) => Object.fromEntries(keys.map(k => [k, (o as Record<string, unknown>)[k]]));
+const only = (o: object, keys: readonly string[]) => Object.fromEntries(keys.map(k => [k, (o as Record<string, unknown>)[k]]).filter(([, v]) => v !== undefined));
 const clean = (col: Col, x: Doc) => only(x, KEYS[col]);
 
 export const nothingKnown = (): Known => ({ home: '', wines: new Map(), opened: new Map(), tastings: new Map() });
@@ -52,7 +53,8 @@ export function receive(known: Known, c: Cellar, col: Col, docs: unknown[], held
   known[col] = new Map(ok.map(x => [x.id!, canon(clean(col, x))]));
   const kept = held.filter(h => !ok.some(x => x.id === h.id && (x as Tasting).at >= h.at)), late = new Set(kept.map(h => h.id));
   const mine = new Map((c[col] as Doc[]).map(x => [x.id, x]));
-  const next = [...ok.filter(x => !late.has(x.id!)), ...kept].map(x => (mine.has(x.id) ? Object.assign(mine.get(x.id)!, x) : x));
+  const over = (old: Doc, x: Doc) => (col === 'tastings' ? replaceNote(old as Tasting, x as Tasting) : Object.assign(old, x));
+  const next = [...ok.filter(x => !late.has(x.id!)), ...kept].map(x => (mine.has(x.id) ? over(mine.get(x.id)!, x) : x));
   if (col === 'wines') { const pos = new Map(c.wines.map((w, i) => [w.id, i])); c.wines = (next as Wine[]).sort((a, b) => (pos.get(a.id) ?? 1e9) - (pos.get(b.id) ?? 1e9) || a.addedAt.localeCompare(b.addedAt) || a.id.localeCompare(b.id)); }
   else if (col === 'tastings') c.tastings = next as Tasting[];
   else c.opened = (next as Opened[]).sort((a, b) => b.date.localeCompare(a.date) || b.id!.localeCompare(a.id!));

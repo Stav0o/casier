@@ -52,7 +52,8 @@ export const validOpened = (o: unknown) => rec(o) && ['wineId', 'title', 'date',
 export const PHOTO_MAX = 250000;
 const photo = (p: unknown) => typeof p === 'string' && (p === '' || p.startsWith('data:image/'));
 export const validTasting = (t: unknown) => rec(t) && ['id', 'wineId', 'title', 'date', 'text'].every(k => typeof t[k] === 'string') && photo(t.photo)
-  && Number.isInteger(t.stars) && (t.stars as number) >= 0 && (t.stars as number) <= 5 && (t.again === null || typeof t.again === 'boolean') && Number.isInteger(t.at);
+  && Number.isInteger(t.stars) && (t.stars as number) >= 0 && (t.stars as number) <= 5 && (t.again === null || typeof t.again === 'boolean') && Number.isInteger(t.at)
+  && [t.food, t.dish].every(x => x === undefined || typeof x === 'string');
 export const validWine = (w: unknown) => rec(w) && TEXT.every(k => typeof w[k] === 'string') && [w.vintage, w.from, w.to].every(yearOrNull)
   && (w.color === null || COLORS.includes(w.color as Color)) && (w.origin === 'scan' || w.origin === 'manuel')
   && Number.isInteger(w.qty) && (w.qty as number) >= 0 && Array.isArray(w.slots) && w.slots.every(s => typeof s === 'string')

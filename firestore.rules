@@ -22,10 +22,11 @@ service cloud.firestore {
         && d.id == id && str(d.wineId, 100) && str(d.title, 700) && str(d.date, 40) && str(d.note, 5000);
     }
     function validTasting(d, id) {
-      return d.keys().hasOnly(['id', 'wineId', 'title', 'date', 'stars', 'text', 'photo', 'again', 'at'])
+      return d.keys().hasOnly(['id', 'wineId', 'title', 'date', 'stars', 'text', 'photo', 'again', 'at', 'food', 'dish'])
         && d.id == id && str(d.wineId, 100) && str(d.title, 700) && str(d.date, 40)
         && d.stars is int && d.stars >= 0 && d.stars <= 5 && str(d.text, 2000) && str(d.photo, 250000)
-        && (d.again == null || d.again is bool) && d.at is int;
+        && (d.again == null || d.again is bool) && d.at is int
+        && str(d.get('food', ''), 40) && str(d.get('dish', ''), 200);
     }
     function validAi(d) {
       return d.keys().hasOnly(['key', 'model']) && str(d.key, 300) && str(d.model, 100);

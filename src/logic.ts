@@ -74,15 +74,6 @@ export function timeline(x: Window, vintage: number | null, year: number): { sta
 }
 /** Du plus pressé au moins pressé. */
 export const URGENCY: Status[] = ['vite', 'boire', 'depasse', 'inconnu', 'garder'];
-/** Vins en cave par urgence. Avec un plat : seulement ceux dont le guide écrit l'accord. `outside` : vins absents du guide, donc jamais proposés. */
-export function tonight(wines: Wine[], year: number, food: string): { groups: { status: Status; wines: Wine[] }[]; outside: number } {
-  const all = wines.filter(w => w.qty > 0).map(w => ({ w, x: windowFor(w, year) })), hits = food ? all.filter(({ x }) => x.entry?.foods.includes(food)) : all;
-  const due = (x: Window) => (x.young ? 0 : x.status === 'garder' ? x.from! : x.to ?? 9999);
-  return {
-    groups: URGENCY.map(status => ({ status, wines: hits.filter(({ x }) => x.status === status).sort((a, b) => due(a.x) - due(b.x)).map(({ w }) => w) })).filter(g => g.wines.length),
-    outside: food ? all.filter(({ x }) => !x.entry).length : 0,
-  };
-}
 /** Le guide donne ses accords par appellation, sans les séparer par couleur. */
 export const mixedColors = (e: GuideEntry) =>
   new Set([...Object.keys(e.garde), ...Object.keys(e.temp)].map(c => (c === 'moelleux' || c === 'effervescent' ? 'blanc' : c))).size > 1;

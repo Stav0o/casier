@@ -12,6 +12,7 @@ export interface Wine extends Label {
   from: number | null; to: number | null; addedAt: string;
 }
 export interface Rack { id: string; name: string; cols: number; rows: number; depth: number }
+/** `note` : famille du plat choisi dans « Ce soir » au moment de sortir la bouteille, sinon vide. */
 export interface Opened { id?: string; wineId: string; title: string; date: string; note: string }
 /** Avis sur une bouteille ouverte, facultatif. `id` : celui de la sortie (`Opened.id`). Le nom et la date sont recopiés pour rester lisibles sans elle. */
 export interface Tasting {
@@ -20,6 +21,8 @@ export interface Tasting {
   stars: number; text: string; photo: string;
   /** À racheter : oui, non, ou `null` sans réponse. */
   again: boolean | null;
+  /** Plat servi avec : sa famille dans le guide (`FOODS`), et le plat en toutes lettres. Absents si rien n'est noté. */
+  food?: string; dish?: string;
   /** Heure de la dernière modification, en millisecondes : la plus récente l'emporte. */
   at: number;
 }

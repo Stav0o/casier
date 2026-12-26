@@ -1,14 +1,9 @@
-# « Ce soir » et carnet de dégustation
+# Carnet de dégustation
 
-Validé par l'utilisateur le 26/12/2026. Écrans dans `src/main.ts`, logique dans `src/notes.ts`, `src/logic.ts` (`tonight`) et `src/sync.ts`.
-
-## Ce soir
-- « À boire » et « Accords » ne font plus qu'un onglet. Sans plat : toute la cave, par urgence. Avec un plat : seulement les vins dont l'accord est écrit dans le guide.
-- Ordre : à boire vite, à boire, repère dépassé, garde non renseignée, puis à garder (« mieux vaut attendre »). Dans « À boire », les vins que la source dit de boire jeunes passent devant.
-- Un vin absent du guide n'est jamais proposé pour un plat : il est compté à part.
+Validé par l'utilisateur le 26/12/2026. Écrans dans `src/main.ts`, logique dans `src/notes.ts` et `src/sync.ts`. La page « Ce soir » est décrite dans `docs/ce-soir.md`.
 
 ## Carnet
-- Une note (`Tasting`) porte l'identifiant de la sortie (`Opened.id`) : étoiles (0 = pas d'étoiles), texte, photo, « à racheter » (oui, non, sans réponse) et `at`, l'heure de la dernière modification.
+- Une note (`Tasting`) porte l'identifiant de la sortie (`Opened.id`) : étoiles (0 = pas d'étoiles), texte, photo, « à racheter » (oui, non, sans réponse), plat servi (`food`, `dish`, voir `docs/ce-soir.md`) et `at`, l'heure de la dernière modification.
 - Elle recopie le nom du vin et la date : si l'entrée d'historique disparaît (annulation depuis un autre appareil), la note reste lisible.
 - « Annuler » une sortie déjà notée demande confirmation avant d'effacer la note.
 - « À racheter » : la réponse donnée pour la bouteille de ce vin ouverte le plus récemment compte.

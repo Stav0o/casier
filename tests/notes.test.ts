@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { tonight } from '../src/logic';
 import { openBottle, putBack } from '../src/moves';
-import { journal, keepNotes, rebuy, removeNote, setNote } from '../src/notes';
+import { isBlank, journal, keepNotes, rebuy, removeNote, setNote } from '../src/notes';
 import { emptyCellar, exportCellar, parseBackup, validTasting } from '../src/store';
 import { adopt, diff, nothingKnown, receive, remember } from '../src/sync';
 import type { Cellar, Tasting, Wine } from '../src/types';
@@ -10,25 +9,6 @@ const wine = (o: Partial<Wine> = {}): Wine => ({ id: 'w', producer: 'Test', cuve
 const cave = (...wines: Wine[]): Cellar => ({ ...emptyCellar(), wines });
 const say = (o: Partial<Tasting> = {}) => ({ stars: 4, text: 'Très bon', photo: '', again: true, ...o });
 const T = (o: Partial<Tasting> = {}): Tasting => ({ id: 'o1', wineId: 'w', title: 'Test 2015', date: '2026-12-26', stars: 3, text: '', photo: '', again: null, at: 100, ...o });
-
-describe('ce soir', () => {
-  const l = [wine({ id: 'garder', vintage: 2022 }), wine({ id: 'loin', vintage: 2014 }), wine({ id: 'proche', vintage: 2010 }), wine({ id: 'vite', vintage: 2007 }), wine({ id: 'depasse', vintage: 1990 }), wine({ id: 'sans', vintage: null }), wine({ id: 'bu', vintage: 2007, qty: 0 }), wine({ id: 'hors', appellation: 'Margot' })];
-  const ids = (x: ReturnType<typeof tonight>) => x.groups.flatMap(g => g.wines.map(w => w.id));
-  it('trie par urgence, les vins à garder en dernier', () => {
-    const food = 'boeuf';
-    expect(ids(tonight(l, 2026, food))).toEqual(['vite', 'proche', 'loin', 'depasse', 'sans', 'garder']);
-  });
-  it('ne propose jamais un vin hors du guide pour un plat, mais le compte', () => {
-    const x = tonight(l, 2026, 'boeuf'); expect(ids(x)).not.toContain('hors'); expect(x.outside).toBe(1);
-    expect(ids(tonight(l, 2026, 'fruits-de-mer'))).toEqual([]);
-  });
-  it('des dates saisies à la main ne créent pas un accord', () => expect(ids(tonight([wine({ appellation: 'Margot', from: 2020, to: 2027 })], 2026, 'boeuf'))).toEqual([]));
-  it('sans plat, montre toute la cave sauf les vins épuisés', () => {
-    const x = tonight(l, 2026, ''); expect(ids(x)).toHaveLength(7); expect(ids(x)).not.toContain('bu'); expect(x.outside).toBe(0);
-  });
-  it('un vin à boire jeune passe devant un vin qui peut attendre', () =>
-    expect(ids(tonight([wine({ id: 'long', vintage: 2015 }), wine({ id: 'jeune', appellation: 'Cassis', color: 'rosé', vintage: 2025 })], 2026, ''))).toEqual(['jeune', 'long']));
-});
 
 describe('carnet', () => {
   const opened = () => { const c = cave(wine({ slots: ['a:0:0:0'] })), x = openBottle(c, 'w', '2026-12-26', 'a:0:0:0')!; return { c, x }; };
@@ -96,4 +76,30 @@ describe('carnet : copie de secours et compte', () => {
     const { tastings: _t, ...old } = cave(wine({ id: 'm' })); adopt(a, old as Cellar); expect(a.tastings).toHaveLength(1);
     const e = emptyCellar(); adopt(e, old as Cellar); expect(e.tastings).toEqual([]);
   });
+});
+
+describe('plat servi', () => {
+  const opened = (food = '') => { const c = cave(wine()), x = openBottle(c, 'w', '2026-12-26', null, food)!; return { c, id: x.openedId }; };
+  it('la sortie retient le plat, prêt pour la note', () => { const { c } = opened('gibier'); expect(journal(c)[0]).toMatchObject({ served: 'gibier', note: null }); });
+  it('un ancien texte dans l’historique n’est pas pris pour un plat', () => expect(journal(opened('bu trop chaud').c)[0]!.served).toBe(''));
+  it('se note, se relit et s’efface', () => {
+    const { c, id } = opened(); setNote(c, id, say({ food: 'gibier', dish: 'civet' }), 1); expect(journal(c)[0]!.note).toMatchObject({ food: 'gibier', dish: 'civet' });
+    setNote(c, id, say(), 2); expect(c.tastings[0]).not.toHaveProperty('food'); expect(c.tastings[0]).not.toHaveProperty('dish');
+  });
+  it('un plat seul suffit pour une note', () => { const none = { stars: 0, text: '', photo: '', again: null }; expect(isBlank({ ...none, food: 'gibier' })).toBe(false); expect(isBlank({ ...none, dish: 'civet' })).toBe(false); expect(isBlank({ ...none, food: '', dish: ' ' })).toBe(true); });
+  it('part dans le compte, mais une note sans plat reste comme avant', () => {
+    const c = cave(); c.tastings = [T({ id: 'avec', food: 'gibier', dish: 'civet' }), T({ id: 'sans' })];
+    const ops = diff(nothingKnown(), c).filter(o => o.col === 'tastings'), of = (id: string) => ops.find(o => o.id === id)!.data!;
+    expect(of('avec')).toMatchObject({ food: 'gibier', dish: 'civet' }); expect(Object.keys(of('sans')).sort()).toEqual(['again', 'at', 'date', 'id', 'photo', 'stars', 'text', 'title', 'wineId']);
+  });
+  it('un plat effacé sur un autre appareil ne revient pas', () => {
+    const c = cave(), known = nothingKnown(); receive(known, c, 'tastings', [T({ food: 'gibier' })]); receive(known, c, 'tastings', [T({ at: 200 })]);
+    expect(c.tastings[0]).not.toHaveProperty('food'); expect(diff(known, c).filter(o => o.col === 'tastings')).toEqual([]);
+  });
+  it('une note encore en attente d’envoi garde son plat, même reçue plusieurs fois', () => {
+    const c = cave(), known = nothingKnown(), waiting = [T({ food: 'gibier', dish: 'civet' })];
+    receive(known, c, 'tastings', [], waiting); receive(known, c, 'tastings', [], waiting);
+    expect(c.tastings[0]).toMatchObject({ food: 'gibier', dish: 'civet' }); expect(waiting[0]).toMatchObject({ food: 'gibier' });
+  });
+  it('contrôlé dans une copie de secours', () => { expect(validTasting(T({ food: 'gibier', dish: 'civet' }))).toBe(true); expect(validTasting({ ...T(), food: 3 })).toBe(false); expect(validTasting({ ...T(), dish: null })).toBe(false); });
 });
