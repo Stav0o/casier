@@ -146,7 +146,6 @@
    "boeuf",
    "viande-blanche",
    "gibier",
-   "plats-mijotes",
    "poisson",
    "fruits-de-mer",
    "champignons",
@@ -172,7 +171,6 @@
    "boeuf",
    "viande-blanche",
    "gibier",
-   "plats-mijotes",
    "poisson",
    "fruits-de-mer",
    "fromage"
@@ -302,7 +300,6 @@
    "volaille",
    "viande-blanche",
    "poisson",
-   "charcuterie",
    "foie-gras",
    "fromage",
    "dessert"
@@ -358,9 +355,7 @@
    "porc",
    "viande-blanche",
    "gibier",
-   "charcuterie",
-   "fromage",
-   "dessert"
+   "fromage"
   ],
   "note": ""
  },
@@ -542,10 +537,8 @@
    "volaille",
    "grillades",
    "poisson",
-   "charcuterie",
    "champignons",
-   "fromage",
-   "dessert"
+   "fromage"
   ],
   "note": ""
  },
@@ -691,7 +684,6 @@
   "foods": [
    "boeuf",
    "agneau",
-   "gibier",
    "plats-mijotes",
    "grillades",
    "poisson",
@@ -734,7 +726,6 @@
    "viande-blanche",
    "gibier",
    "plats-mijotes",
-   "grillades",
    "poisson",
    "fromage",
    "cuisine-epicee"
@@ -799,8 +790,7 @@
    "grillades",
    "poisson",
    "charcuterie",
-   "fromage",
-   "dessert"
+   "fromage"
   ],
   "note": ""
  },
@@ -824,8 +814,7 @@
    "volaille",
    "gibier",
    "charcuterie",
-   "fromage",
-   "cuisine-epicee"
+   "fromage"
   ],
   "note": ""
  },
@@ -937,7 +926,6 @@
   "foods": [
    "boeuf",
    "volaille",
-   "plats-mijotes",
    "poisson"
   ],
   "note": "Grands millésimes : plus longtemps."
@@ -1026,7 +1014,6 @@
    "viande-blanche",
    "gibier",
    "plats-mijotes",
-   "grillades",
    "poisson",
    "fruits-de-mer",
    "champignons"
@@ -1073,8 +1060,6 @@
   },
   "foods": [
    "volaille",
-   "plats-mijotes",
-   "grillades",
    "poisson",
    "fruits-de-mer",
    "fromage"
@@ -1274,7 +1259,6 @@
   },
   "foods": [
    "volaille",
-   "plats-mijotes",
    "poisson",
    "fruits-de-mer",
    "charcuterie",
@@ -1350,7 +1334,6 @@
    "plats-mijotes",
    "poisson",
    "fruits-de-mer",
-   "charcuterie",
    "dessert"
   ],
   "note": ""

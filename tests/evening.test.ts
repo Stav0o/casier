@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STAGES, choices, course, forAll, noFilter, outside, priceOf, suggest, type Choice } from '../src/evening';
-import { FOODS } from '../src/logic';
+import { FOODS, findGuide } from '../src/logic';
 import { emptyCellar } from '../src/store';
 import type { Cellar, Tasting, Wine } from '../src/types';
 
@@ -87,4 +87,13 @@ describe('repas complet', () => {
     const y = forAll(c, Y, { ...none, entree: 'poisson', plat: 'boeuf' }); expect(y.best).toBe(1); expect(y.list.map(z => z.fits)).toEqual([['plat'], ['plat']]);
     expect(forAll(c, Y, none)).toEqual({ best: 0, list: [] });
   });
+});
+
+describe('accords du guide relus face à la source', () => {
+  // Relecture du 26/12/2026 : ces familles venaient d'un mot mal rangé (« jambon à la crème » n'est pas un dessert, « poisson en sauce » n'est pas un plat mijoté).
+  it.each([
+    ['Nuits-saint-georges', 'charcuterie dessert'], ['Puligny-montrachet', 'charcuterie dessert'], ['Côtes-du-rhône', 'dessert'], ['Pessac-léognan', 'plats-mijotes'], ['Graves', 'plats-mijotes'],
+    ['Sancerre', 'plats-mijotes'], ['Muscadet-sèvre-et-maine', 'plats-mijotes grillades'], ['Hermitage', 'plats-mijotes'], ['Sauternes', 'charcuterie'], ['Alsace riesling', 'charcuterie'],
+    ['Cassis', 'grillades'], ['Châteauneuf-du-pape', 'grillades'], ['Côtes-de-provence', 'gibier'], ['Côte-rôtie', 'cuisine-epicee'],
+  ])('%s : pas de %s', (name, wrong) => { const e = findGuide(name)!; expect(e.name).toBe(name); for (const f of wrong.split(' ')) { expect(FOODS[f]).toBeTruthy(); expect(e.foods).not.toContain(f); } });
 });
