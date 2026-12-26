@@ -6,7 +6,8 @@ import { FOODS, STATUS, findGuide, guide, indexLwin, matchLwin, occupied, pairin
 import { ORDER, STAGES, choices, course, forAll, noFilter, outside, priceOf, ready, suggest, type Choice, type Meal, type Stage } from './evening';
 import { conflicts, findSame, groupSlots, mergeInto, openBottle, placeAll, putBack, unplace, type Exit } from './moves';
 import { DISH_MAX, TEXT_MAX, isBlank, journal, keepNotes, rebuy, removeNote, setNote, type Draft, type Entry } from './notes';
-import { listModels, readLabel, shrink, shrinkTo } from './scan';
+import { listModels, pickRows, readLabel, shrink, shrinkTo } from './scan';
+import { GAPS, NO_VINTAGE, apply, candidates, missing, propose, recognized, type Proposal } from './check';
 import { firebaseConfig } from './firebase-config';
 import { adopt } from './sync';
 import { lwinDetail } from './lwin-fr';
@@ -406,11 +407,12 @@ function scan() {
 }
 const blank = (): Wine => ({ id: newId(), producer: '', cuvee: '', appellation: '', vintage: null, color: null, alcohol: '', format: '', qty: 1, slots: [], notes: '', price: '', photo: '', lwin: '', origin: 'manuel', from: null, to: null, addedAt: today() });
 
-function edit(w: Wine, isNew: boolean) {
-  const f = (k: keyof Wine, t: string, x = '') => `<label>${t}<input name="${k}" value="${h(w[k])}" ${x}></label>`;
+/** `fill` : valeurs lues ailleurs, montrées dans le formulaire mais enregistrées seulement avec lui. */
+function edit(w: Wine, isNew: boolean, fill: Partial<Wine> = {}) {
+  const v = { ...w, ...fill }, f = (k: keyof Wine, t: string, x = '') => `<label>${t}<input name="${k}" value="${h(v[k])}" ${x}></label>`;
   const d = sheet(`<h2>${isNew ? (w.origin === 'scan' ? 'Vérifiez ce que l’IA a lu' : 'Nouveau vin') : 'Modifier'}</h2>${w.photo ? `<img class="photo" src="${h(w.photo)}" alt="Étiquette">` : ''}
     <form>${f('producer', 'Domaine ou château')}${f('cuvee', 'Cuvée')}${f('appellation', 'Appellation', 'list="apps"')}<datalist id="apps">${guide.map(g => `<option>${h(g.name)}</option>`).join('')}</datalist>
-    <div class="two">${f('vintage', 'Millésime', `type="number" inputmode="numeric" min="1850" max="${year}"`)}<label>Type<select name="color"><option value="">À préciser</option>${COLORS.map(c => `<option ${c === w.color ? 'selected' : ''}>${c}</option>`).join('')}</select></label></div>
+    <div class="two">${f('vintage', 'Millésime', `type="number" inputmode="numeric" min="1850" max="${year}"`)}<label>Type<select name="color"><option value="">À préciser</option>${COLORS.map(c => `<option ${c === v.color ? 'selected' : ''}>${c}</option>`).join('')}</select></label></div>
     <div id="lwin"></div>
     <div class="two">${f('qty', 'Quantité', 'type="number" inputmode="numeric" min="1" max="999" required')}${f('price', 'Prix payé', 'inputmode="decimal"')}</div>
     <details ${w.from || w.to ? 'open' : ''}><summary>Mes propres dates d’ouverture</summary><div class="two">${f('from', 'À partir de', 'type="number" inputmode="numeric" min="1850" max="2200"')}${f('to', 'Jusqu’en', 'type="number" inputmode="numeric" min="1850" max="2200"')}</div></details>
@@ -438,6 +440,7 @@ function edit(w: Wine, isNew: boolean) {
     w.slots = w.slots.slice(0, w.qty); if (isNew) cellar.wines.push(w); await save();
     if (w.qty > w.slots.length) placing = w.id; if (isNew) { list = false; view = 'cave'; highlight = null; } else if (view !== 'cave') placing = null; render();
   };
+  return d;
 }
 /** Le même vin est déjà connu : proposer sa fiche. Fermer cet écran ramène à la saisie. */
 function already(n: Wine, same: Wine[], create: () => void, done: () => void) {
@@ -496,15 +499,86 @@ function showWine(id: string, slot: string | null = null) {
   on('#del', async () => { if (!confirm(`Supprimer ${title(w)} et ses ${w.qty} bouteille(s) ?`)) return; cellar.wines = cellar.wines.filter(y => y !== w); await save(); if (user) await unshelveWine(user.uid, w.id); render(); });
 }
 
+async function fetchLwin() {
+  const r = await fetch('./lwin.json').catch(() => null);
+  if (!r?.ok) throw new Error('Téléchargement impossible. Vérifiez votre connexion et réessayez.');
+  return r.text();
+}
+async function keepLwin(t: string) { const n = parseLwin(t).length; await saveLwin(t, n); lwinTotal = n; lwinReady = null; }
+
+/** Contrôle de la cave : repère les fiches incomplètes, propose, et n'écrit rien sans validation. */
+async function control() {
+  const d = sheet('<h2>Contrôle de la cave</h2><div class="control"><p role="status">Préparation de la base de vins…</p></div>'), box = $('.control', d), found = new Map<string, Proposal[]>(), ticks = new Map<string, boolean>();
+  const todo = () => stock().filter(w => missing(w).length), at = (id: string) => cellar.wines.find(w => w.id === id);
+  /** Propositions encore utiles : la fiche a pu être remplie depuis. */
+  const offers = (w: Wine) => (found.get(w.id) ?? []).filter(p => !w[p.field]);
+  let base = await lwinIndex(), warn = '';
+  const lacking = (w: Wine) => missing(w).filter(g => (g === 'appellation' || g === 'color') && !offers(w).some(p => p.field === g));
+  async function search() {
+    const l = todo(), say = (t: string) => { box.innerHTML = `<p role="status">${t}</p>`; }; warn = '';
+    for (const [i, w] of l.entries()) {
+      if (i % 5 === 0) { say(`Recherche dans la base de vins… ${i + 1} sur ${l.length}`); await new Promise(r => setTimeout(r)); if (!d.isConnected) return; }
+      found.set(w.id, propose(w, base));
+    }
+    const ask = ai.key ? l.filter(w => lacking(w).length).map(w => ({ w, rows: candidates(w, base) })).filter(x => x.rows.length) : [];
+    for (let i = 0; i < ask.length; i += 8) {
+      say(`L’IA compare vos étiquettes à la base… ${Math.min(i + 8, ask.length)} sur ${ask.length}`); const part = ask.slice(i, i + 8);
+      try {
+        const ids = await pickRows(part.map(({ w, rows }) => ({ photo: w.photo, text: [w.producer, w.cuvee, w.appellation, w.vintage, w.color].filter(Boolean).join(', '), rows: rows.map(r => ({ id: r.id, text: `${r.name} (${lwinDetail(r)})` })) })), ai);
+        part.forEach(({ w, rows }, k) => { const r = rows.find(x => x.id === ids[k]); if (r) found.set(w.id, recognized(w, r, base)); });
+      } catch (e) { warn = `L’IA n’a pas pu tout regarder. ${(e as Error).message}`; break; }
+      if (!d.isConnected) return;
+    }
+    draw();
+  }
+  const names = (w: Wine) => `<b>${h(title(w))}</b>${w.vintage ? ` <small>${w.vintage}</small>` : ''}`, thumb = (w: Wine) => (w.photo ? `<img src="${h(w.photo)}" alt="Étiquette">` : w.color ? dot(w.color) : '');
+  const gaps = (l: string[]) => l.map(g => GAPS[g as keyof typeof GAPS]).join(', ');
+  function draw(said = '', undo?: () => void) {
+    const l = todo(), ready = l.filter(w => offers(w).length), rest = l.filter(w => !offers(w).length), blind = stock().filter(w => !missing(w).length && !findGuide(w.appellation)).length;
+    for (const w of ready) if (!ticks.has(w.id)) ticks.set(w.id, offers(w).every(p => p.sure));
+    box.innerHTML = `${said ? `<div class="notice" role="status"><p>${h(said)}</p>${undo ? '<button id="undo">Annuler</button>' : ''}</div>` : ''}${warn ? `<p class="notice" role="status">${h(warn)}</p>` : ''}
+      <p>${l.length ? `${many(l.length, 'fiche incomplète', 'fiches incomplètes')} sur ${stock().length}.` : stock().length ? 'Toutes vos fiches sont complètes.' : 'Votre cave est vide.'}</p>
+      ${l.length && !lwinTotal ? '<div class="notice"><p>La base de vins n’est pas chargée sur cet appareil. Sans elle, l’app trouve beaucoup moins de choses. Environ 5 Mo, de préférence en Wi-Fi.</p><button id="base">Charger LWIN</button></div>' : ''}
+      ${ready.length ? `<section><h3>À valider</h3><p class="fine">Les fiches sûres sont déjà cochées. Pour les autres, comparez avec votre bouteille avant de cocher.</p>${ready.map(w => { const o = offers(w), left = missing(w).filter(g => !o.some(p => p.field === g)); return `<label class="pick gap"><input type="checkbox" data-tick="${h(w.id)}" ${ticks.get(w.id) ? 'checked' : ''}><span>${names(w)}${o.map(p => `<span>${p.field === 'color' ? 'Type' : 'Appellation'} : <strong>${h(p.value)}</strong><small>${p.sure ? 'Sûr, ' : 'À vérifier, '}${h(p.source)}</small></span>`).join('')}${left.length ? `<small>Il manquera encore : ${gaps(left)}.</small>` : ''}</span>${thumb(w)}</label>`; }).join('')}<button class="primary" id="valid"></button></section>` : ''}
+      ${rest.length ? `<section><h3>Encore ${rest.length > 1 ? 'incomplètes' : 'incomplète'} : ${rest.length}</h3><p class="fine">L’app n’a rien trouvé de sûr. Le millésime se lit seulement sur la bouteille.</p>${rest.map(w => { const m = missing(w); return `<div class="gap"><div><span>${names(w)}<small>Il manque : ${gaps(m)}.</small></span>${thumb(w)}</div><div class="duo"><button data-fix="${h(w.id)}">Compléter</button>${ai.key ? `<label class="alt">Reprendre une photo<input type="file" accept="image/*" capture="environment" data-shot="${h(w.id)}"></label>` : ''}${m.includes('vintage') ? `<button data-nv="${h(w.id)}">Sans millésime</button>` : ''}${(w.producer || w.cuvee) && m.some(g => g !== 'vintage') ? `<a class="alt" href="https://www.google.com/search?q=${encodeURIComponent(['vin', w.producer, w.cuvee, w.appellation].filter(Boolean).join(' '))}" target="_blank" rel="noopener noreferrer">Chercher sur Google</a>` : ''}</div></div>`; }).join('')}</section>` : ''}
+      ${blind ? `<p class="fine">${blind > 1 ? `${blind} fiches complètes n’ont` : '1 fiche complète n’a'} pas de repère de garde ni d’accords : l’appellation n’est pas dans le guide.</p>` : ''}`;
+    const on = (s: string, f: (b: HTMLElement) => void) => box.querySelectorAll<HTMLElement>(s).forEach(b => (b.onclick = () => f(b)));
+    const count = () => { const b = box.querySelector<HTMLButtonElement>('#valid'); if (!b) return; const n = ready.filter(w => ticks.get(w.id)).length; b.disabled = !n; b.textContent = n ? `Valider ${n > 1 ? `les ${n} fiches cochées` : 'la fiche cochée'}` : 'Cochez les fiches à valider'; };
+    box.querySelectorAll<HTMLInputElement>('[data-tick]').forEach(i => (i.onchange = () => { ticks.set(i.dataset.tick!, i.checked); count(); })); count();
+    on('#undo', async () => { undo!(); await save(); draw('Annulé. Vos fiches sont comme avant.'); });
+    on('#base', async b => { (b as HTMLButtonElement).disabled = true; b.textContent = 'Téléchargement…'; try { await keepLwin(await fetchLwin()); base = await lwinIndex(); ticks.clear(); if (d.isConnected) await search(); } catch (e) { warn = (e as Error).message; draw(); } });
+    on('#valid', async () => {
+      const back: (() => void)[] = []; for (const { id } of ready) { const w = at(id); if (w && ticks.get(id)) back.push(apply(w, offers(w))); }
+      await save(); const n = back.length, left = todo().length;
+      draw(`${many(n, 'fiche remplie', 'fiches remplies')}. ${left ? `Attention, ${many(left, 'fiche reste incomplète', 'fiches restent incomplètes')}.` : 'Toutes vos fiches sont complètes.'}`, () => back.forEach(f => f()));
+    });
+    on('[data-nv]', async b => { const w = at(b.dataset.nv!); if (!w) return draw(); const old = w.notes; w.notes = [old, NO_VINTAGE].filter(Boolean).join('\n'); const now = w.notes; await save(); draw(`${title(w)} : « ${NO_VINTAGE} » est noté sur sa fiche.`, () => { if (w.notes === now) w.notes = old; }); });
+    const fix = (w: Wine, fill: Partial<Wine> = {}) => edit(w, false, fill).addEventListener('close', () => { found.set(w.id, propose(w, base)); ticks.delete(w.id); setTimeout(() => d.isConnected && draw()); });
+    on('[data-fix]', b => { const w = at(b.dataset.fix!); if (w) fix(w); });
+    box.querySelectorAll<HTMLInputElement>('[data-shot]').forEach(i => (i.onchange = async () => {
+      const w = at(i.dataset.shot!), file = i.files?.[0], b = i.parentElement!; if (!w || !file) return; b.firstChild!.textContent = 'Lecture…'; i.disabled = true;
+      try {
+        const x = await readLabel([await shrink(file, 1400)], ai), fill: Partial<Wine> = {}; if (!d.isConnected) return;
+        for (const k of ['producer', 'cuvee', 'appellation', 'vintage', 'color'] as const) if (!w[k] && x[k]) Object.assign(fill, { [k]: x[k] });
+        if (missing({ ...w, ...fill }).length < missing(w).length) { draw(); fix(w, fill); } else draw('Cette photo ne montre pas ce qui manque. Essayez l’autre côté de la bouteille.');
+      } catch (e) { if (d.isConnected) draw((e as Error).message); }
+    }));
+    if (said) d.scrollTop = 0;
+  }
+  if (d.isConnected) await search();
+}
+
 function reglages() {
   $('main').innerHTML = `<div class="wall"><header><h1>Réglages</h1></header></div><div class="leaf">${accountSection()}
     <section><h2>Casiers</h2><div class="rows racks">${cellar.racks.map(r => `<button class="row" data-rack="${h(r.id)}">${ic('cave')}<span><b>${h(r.name)}</b><small>${r.cols} colonnes, ${r.rows} rangées, ${r.depth} en profondeur</small></span>${ic('fleche', 22, 2.2)}</button>`).join('')}</div><button id="addrack">Ajouter un casier</button></section>
+    <section><h2>Contrôle de la cave</h2><p>${((n: number) => (!stock().length ? 'Votre cave est vide pour l’instant.' : n ? `${many(n, 'fiche incomplète', 'fiches incomplètes')} sur ${stock().length}.` : 'Toutes vos fiches sont complètes.'))(stock().filter(w => missing(w).length).length)}</p><button id="control">Contrôler ma cave</button><p class="fine">L’app repère les fiches où il manque le domaine, l’appellation, le millésime ou le type de vin. Elle propose de quoi les remplir, et vous validez.${ai.key ? ' Pour reconnaître certains vins, leur fiche et leur photo sont envoyées à Gemini.' : ''}</p></section>
     <section><h2>Scan par IA</h2><label>Clé Gemini<input id="key" type="password" autocomplete="off" value="${h(ai.key)}"></label><label>Modèle<input id="model" list="models" value="${h(ai.model)}"><datalist id="models"></datalist></label><button id="test">Enregistrer et tester</button><p class="fine">${user ? 'En l’enregistrant ici, vous l’ajoutez à votre compte : elle vous suit sur tous vos appareils. Elle n’est jamais incluse dans la copie de secours.' : 'La clé reste sur cet appareil et n’est jamais incluse dans la sauvegarde.'} <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Créer une clé gratuite</a></p></section>
     <section><h2>${user ? 'Copie de secours' : 'Sauvegarde'}</h2><p>${user ? 'Facultatif : votre cave est déjà enregistrée dans votre compte.' : `${cellar.lastBackup ? `Dernière sauvegarde : ${h(cellar.lastBackup)}.` : 'Aucune sauvegarde pour l’instant.'} Le téléphone peut effacer les données locales, alors gardez une copie dans vos fichiers.`}</p><button id="export">${user ? 'Télécharger une copie' : 'Sauvegarder ma cave'}</button><label class="alt">Restaurer une sauvegarde<input id="import" type="file" accept=".json,application/json"></label></section>
     <section><h2>Base LWIN</h2><p>${lwinTotal ? `${lwinTotal.toLocaleString('fr')} vins chargés.` : 'Pas encore chargée. Le scan fonctionne sans elle, mais l’identité du vin n’est pas recoupée.'}</p><button id="getlw">${lwinTotal ? 'Recharger LWIN' : 'Charger LWIN'}</button><label class="alt">Utiliser mon propre fichier lwin.json<input id="lw" type="file" accept=".json,application/json"></label><p class="fine">LWIN, par Liv-ex, licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Modifié : colonnes réduites, spiritueux, coffrets et fiches supprimées retirés. Environ 5 Mo à télécharger, de préférence en Wi-Fi.</p></section></div>`;
   bindAccount();
   document.querySelectorAll<HTMLElement>('[data-rack]').forEach(b => (b.onclick = () => rack(cellar.racks.find(r => r.id === b.dataset.rack)!)));
   $('#addrack').onclick = () => cellar.racks.length >= RACKS_MAX ? toast(`${RACKS_MAX} casiers au maximum.`) : rack({ id: newId(), name: `Casier ${String.fromCharCode(65 + cellar.racks.length)}`, cols: 6, rows: 5, depth: 1 }, true);
+  $('#control').onclick = () => void control();
   $('#test').onclick = async () => {
     ai = { key: $<HTMLInputElement>('#key').value.trim(), model: $<HTMLInputElement>('#model').value.trim() }; await saveAi(ai, user?.uid); session?.saveAi(ai);
     if (!ai.key) return success('Clé effacée.');
@@ -521,14 +595,12 @@ function reglages() {
   };
   const read = (s: string, f: (t: string) => Promise<void>) => ($<HTMLInputElement>(s).onchange = async e => { const x = (e.target as HTMLInputElement).files?.[0]; if (!x) return; try { await f(await x.text()); } catch (er) { toast((er as Error).message); } });
   read('#import', async t => { const c = parseBackup(t); if (!confirm(`Remplacer la cave actuelle par cette sauvegarde (${c.wines.length} vins) ?${cellar.tastings.length ? ' Les notes de votre carnet seront gardées.' : ''}`)) return; keepNotes(c, cellar.tastings); cellar = c; await save(); render(); success('Cave restaurée.'); });
-  const useLwin = async (t: string) => { const n = parseLwin(t).length; await saveLwin(t, n); lwinTotal = n; lwinReady = null; if (view === 'reglages') render(); success('Base LWIN chargée.'); };
+  const useLwin = async (t: string) => { await keepLwin(t); if (view === 'reglages') render(); success('Base LWIN chargée.'); };
   read('#lw', useLwin);
   $<HTMLButtonElement>('#getlw').onclick = async e => {
     const b = e.currentTarget as HTMLButtonElement, label = b.textContent; b.disabled = true; b.textContent = 'Téléchargement…';
     try {
-      const r = await fetch('./lwin.json').catch(() => null);
-      if (!r?.ok) throw new Error('Téléchargement impossible. Vérifiez votre connexion et réessayez.');
-      await useLwin(await r.text());
+      await useLwin(await fetchLwin());
     } catch (er) { toast(er instanceof Error ? er.message : 'Chargement impossible.'); b.disabled = false; b.textContent = label; }
   };
 }

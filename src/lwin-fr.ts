@@ -34,9 +34,13 @@ const accents = (s: string) => s.replace(/[A-Za-z]+/g, w => WORDS.get(w) ?? w)
 const SOUTH = new Set(['Chile', 'Central Valley', 'Aconcagua', 'Coquimbo', 'Sur', 'Austral', 'Atacama', 'Argentina', 'Mendoza', 'Patagonia', 'Salta', 'San Juan', 'La Rioja', 'Catamarca', 'Tucuman']);
 const valley = (s: string) => s.replace(/^(.+) Valley$/, (_, n: string) => (n === 'Osorno' ? 'Vallée d’Osorno' : /^[AEIOU]/.test(n) ? `Vallée de l’${n}` : `Vallée ${/^(Maipo|Maule|Limari|Choapa|Cachapoal|Bio Bio)$/.test(n) ? 'du' : 'de'} ${n}`));
 
+/** Le lieu précis, sans sa région : souvent l'appellation. Vide si LWIN ne donne que la région. */
+export function placeFr(region: string): string {
+  const [first = '', ...rest] = region.split(', '), sub = rest.join(', ');
+  return FRANCE.has(first) ? accents(sub) : SOUTH.has(first) ? valley(sub) : sub;
+}
 export function regionFr(region: string): string {
-  const [first = '', ...rest] = region.split(', '), a = REGION.get(first) ?? first, sub = rest.join(', ');
-  const b = FRANCE.has(first) ? accents(sub) : SOUTH.has(first) ? valley(sub) : sub;
+  const [first = ''] = region.split(', '), a = REGION.get(first) ?? first, b = placeFr(region);
   return b && b !== a ? `${a}, ${b}` : a;
 }
 export const lwinDetail = (r: Pick<LwinRow, 'region' | 'color'>) => [regionFr(r.region), COLOR[r.color] ?? r.color].filter(Boolean).join(' · ');
