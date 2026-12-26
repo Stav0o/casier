@@ -58,6 +58,36 @@ describe('ce que la base et le guide permettent de dire', () => {
   it('chaque proposition dit sa source', () => { for (const p of [...propose(wine({ producer: 'Château Angludet' }), base), ...propose(wine({ producer: 'Inconnu', appellation: 'Margaux' }), base)]) expect(p.source).toMatch(/LWIN|guide/); });
 });
 
+describe('le même vin écrit autrement', () => {
+  const base = indexLwin([
+    row('a', 'Delas, Condrieu, La Galopine', 'Delas', 'Rhone, Condrieu', 'White'), row('b', 'Chateau Mirande, Pauillac, Les Fresnes', 'Mirande', 'Bordeaux, Pauillac', 'Red'),
+    row('c', "Domaine La Terrasse d'Elise, XB, Pays d'Herault", "La Terrasse d'Elise", "Languedoc, Pays d'Herault", 'Red'),
+    row('d', 'Mas de la Seranne, Les Griottiers', 'Mas de la Seranne', 'Languedoc', 'Red'), row('e', 'Mas Autre, Terrasses du Larzac', 'Mas Autre', 'Languedoc, Terrasses du Larzac', 'Red'),
+    row('g', 'Domaines Schlumberger, Riesling Grand Cru, Saering', 'Schlumberger', 'Alsace, Saering', 'White'), row('h', 'Domaines Schlumberger, Riesling, Les Princes Abbes', 'Schlumberger', 'Alsace', 'White'),
+    row('i', 'Les Vignes du Paradis, Chateau Majoureau, Bordeaux Superieur', 'Les Vignes du Paradis', 'Bordeaux, Bordeaux Superieur', 'Red'), row('j', 'Les Vignes de Paradis, Son Altesse, Vin des Allobroges', 'Les Vignes de Paradis', 'Savoie, Vin des Allobroges', 'White'),
+    row('k', 'Les Vignes de Paradis, Tradition, Vin des Allobroges', 'Les Vignes de Paradis', 'Savoie, Vin des Allobroges', 'White'), row('l', "Creisses, Pays d'Oc", 'Creisses', "Pays d'Oc", 'Red'),
+    row('m', 'Nicolas, Vieux Pape', 'Nicolas', 'France', 'Red'), row('n', 'Nicolas Feuillatte, Blanc de Blancs', 'Nicolas Feuillatte', 'Champagne', 'White'),
+    row('o', 'Jaffelin, Rully', 'Jaffelin', 'Burgundy, Rully', 'Red'), row('p', 'Pierre Jaffelin, Pernand-Vergelesses, Les Vergelesses', 'Pierre Jaffelin', 'Burgundy, Pernand-Vergelesses', 'Red'),
+    ...['Nord', 'Sud', 'Est'].map((n, i) => row(`q${i}`, `Perrin, Gigondas, Clos ${n} Vieilles Vignes`, 'Perrin', 'Rhone, Gigondas', 'Red')),
+  ]);
+  const seen = (w: Partial<Wine>) => Object.fromEntries(propose(wine(w), base).map(p => [p.field, [p.value, p.sure]]));
+  it('« Frères » ou « Père et Fils » en plus dans le nom', () => { for (const producer of ['Delas Frères', 'Delas Père & Fils']) expect(seen({ producer, cuvee: 'La Galopine', color: 'blanc' })).toEqual({ appellation: ['Condrieu', false] }); });
+  it('mais une famille n’est pas un château du même nom', () => expect(seen({ producer: 'Mirande Frères', cuvee: 'Les Fresnes', color: 'rouge' })).toEqual({}));
+  it('ni un autre domaine qui contient ce nom', () => expect(seen({ producer: 'Autre Frères', color: 'rouge' })).toEqual({}));
+  it('« IGP de l’Hérault » pour « Pays d’Hérault »', () => expect(seen({ producer: 'La Terrasse d’Elise', cuvee: 'XB', appellation: 'IGP de l’Hérault' })).toEqual({ color: ['rouge', false] }));
+  it('LWIN ne donne que la région de cette appellation', () => expect(seen({ producer: 'Mas de la Séranne', cuvee: 'Les Griottiers', appellation: 'Terrasses du Larzac' })).toEqual({ color: ['rouge', false] }));
+  it('mais pas si l’appellation est d’une autre région', () => expect(seen({ producer: 'Mas de la Séranne', cuvee: 'Les Griottiers', appellation: 'Condrieu' }).color?.[0]).not.toBe('rouge'));
+  it('ni sans la cuvée', () => expect(seen({ producer: 'Mas de la Séranne', appellation: 'Terrasses du Larzac' })).toEqual({}));
+  it('« Alsace Grand Cru » : la ligne du grand cru, pas les autres vins', () => expect(candidates(wine({ producer: 'Domaines Schlumberger', cuvee: 'Riesling Saering', appellation: 'Alsace Grand Cru' }), base).map(r => r.id)).toEqual(['g']));
+  it('un grand cru nommé doit être le bon', () => expect(candidates(wine({ producer: 'Domaines Schlumberger', cuvee: 'Riesling Saering', appellation: 'Alsace Grand Cru Kessler' }), base)).toEqual([]));
+  it('un homonyme n’empêche pas de retrouver la cuvée', () => expect(seen({ producer: 'Les Vignes du Paradis', cuvee: 'Son Altesse', color: 'blanc' })).toEqual({ appellation: ['Vin des Allobroges', false] }));
+  it('mais une cuvée au nom courant ne suffit pas à changer de domaine', () => expect(seen({ producer: 'Les Vignes du Paradis', cuvee: 'Tradition', color: 'blanc' })).toEqual({}));
+  it('« Blanc de Blancs » n’est pas un nom de cuvée : pas de changement de domaine', () => expect(seen({ producer: 'Nicolas', cuvee: 'Blanc de Blancs', color: 'effervescent' })).toEqual({}));
+  it('ni pour un domaine au nom plus long', () => expect(seen({ producer: 'Jaffelin', cuvee: 'Les Vergelesses', color: 'rouge' })).toEqual({}));
+  it('avec « Frères » en plus, rien sans reconnaître la cuvée', () => { for (const cuvee of ['', 'Inconnue', 'Vieilles Vignes']) expect(seen({ producer: 'Perrin Frères', cuvee, color: 'rouge' })).toEqual({}); });
+  it('« Pays d’Oc » est une appellation, pas seulement une région', () => expect(candidates(wine({ producer: 'Les Creisses', appellation: 'IGP Pays d’Oc' }), base).map(r => r.id)).toEqual(['l']));
+});
+
 describe('lire une ligne LWIN', () => {
   const read = (id: string) => { const r = base.rows.find(x => x.id === id)!; return [appellationOf(r), colorOf(r)]; };
   it.each([['7', 'Sauternes', 'moelleux'], ['8', '', 'rouge'], ['9', 'Vouvray', ''], ['11', 'Corton-Charlemagne', 'blanc'], ['12', 'Givry', 'rouge'], ['13', 'Anjou', ''], ['5', 'Champagne', 'effervescent']])('ligne %s : %s, %s', (id, app, color) => expect(read(id)).toEqual([app, color]));

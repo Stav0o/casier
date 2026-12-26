@@ -24,7 +24,7 @@ export interface Proposal { field: 'appellation' | 'color'; value: string; sure:
 export function appellationOf(r: LwinRow): string {
   const text = norm(`${r.name} ${r.region}`);
   if (r.region.startsWith('Champagne')) return text.includes('coteaux champenois') ? 'Coteaux Champenois' : 'Champagne';
-  const place = r.region.split(', ').slice(1).join(', ');
+  const place = r.region.split(', ').slice(1).join(', ') || (r.region === "Pays d'Oc" ? r.region : '');
   // En Alsace, le lieu est un grand cru ou un village, pas l'appellation.
   if (!place || (r.region.startsWith('Alsace') && !text.includes('cremant'))) return '';
   return officialName(place) || (findGuide(place)?.name ?? placeFr(r.region));
@@ -60,21 +60,46 @@ function agrees(w: Wine, r: LwinRow, hay: string): boolean {
   const mine = cleanAppellation(w.appellation), guide = findGuide(w.appellation), app = appellationOf(r);
   return hay.includes(` ${mine} `) || cleanAppellation(app) === mine || (!!guide && findGuide(app) === guide);
 }
-/** Lignes du même domaine. `known` : la cuvée de la fiche est dans la base, et pas seulement son domaine. */
-function rowsOf(w: Wine, { rows, hay }: LwinIndex): { rows: LwinRow[]; known: boolean } {
-  const name = w.producer || w.cuvee, main = words(name).sort((a, b) => b.length - a.length), full = norm(name); if (!main.length) return { rows: [], known: false };
+/** Appellation comparée sans « IGP », « Pays de », « sur lie » ni petits mots : « IGP de l'Hérault » et « Pays d'Hérault » sont la même. */
+const plain = (s: string) => cleanAppellation(s).replace(/ sur lie$/, '').split(' ').filter(t => !['pays', 'vin', 'de', 'du', 'des', 'l', 'la', 'le', 'les', 'et'].includes(t)).join(' ');
+/** L'appellation de la fiche et celle de la ligne peuvent être la même, écrite autrement. N'est cru que si la cuvée est reconnue aussi. */
+function sameWine(w: Wine, r: LwinRow, hay: string, base: LwinIndex): boolean {
+  if (agrees(w, r, hay)) return true;
+  if (!agrees({ ...w, appellation: '' }, r, hay)) return false;
+  const mine = cleanAppellation(w.appellation), app = appellationOf(r);
+  if (app) return plain(app) === plain(mine);
+  // En Alsace, la ligne donne le grand cru, sans le mot « Alsace Grand Cru ».
+  if (r.region.startsWith('Alsace')) return mine.startsWith('alsace grand cru') && mine.split(' ').every(t => hay.includes(` ${t} `));
+  // LWIN ne donne parfois que la région : elle doit être celle de l'appellation.
+  return !r.region.includes(', ') && !!regionsOf(base).get(mine)?.has(r.region);
+}
+/** Mots trop courants pour reconnaître une cuvée à eux seuls. */
+const COMMON = new Set('tradition reserve prestige vieilles vieille vignes vigne selection speciale brut extra sec demi doux sur lie nature millesime blancs noirs classique terroir terroirs merlot cabernet sauvignon franc chardonnay pinot noir gris syrah grenache viognier riesling gewurztraminer muscat gamay chenin malbec cinsault mourvedre aligote semillon'.split(' '));
+const FAMILY = new Set(['pere', 'fils', 'fille', 'filles', 'frere', 'freres', 'famille', 'maison']);
+/** Lignes du même domaine. `known` : la cuvée de la fiche est dans la base, et pas seulement son domaine. `near` : domaine retrouvé sans « Frères » ou « Père et Fils ». */
+function rowsOf(w: Wine, base: LwinIndex): { rows: LwinRow[]; known: boolean; near: boolean } {
+  const { rows, hay } = base, name = w.producer || w.cuvee, full = norm(name); let main = words(name).sort((a, b) => b.length - a.length); if (!main.length) return { rows: [], known: false, near: false };
   let pool: number[] = []; const owners = new Set<string>();
   for (let i = 0; i < rows.length; i++) {
     if (!main.every(t => hay[i]!.includes(` ${t} `))) continue;
     const r = rows[i]!, who = estate(r), text = ` ${who} ${norm(r.producer)} `; if (!main.every(t => text.includes(` ${t} `))) continue;
     pool.push(i); if (who === full) owners.add(norm(r.producer));
   }
+  // « Delas Frères » est « Delas » dans LWIN. Sans ces mots, le nom doit être exactement celui du domaine, et pas celui d'un château.
+  const short = main.filter(t => !FAMILY.has(t)), near = !pool.length && short.length > 0 && short.length < main.length; if (near) main = short;
+  const key = [...main].sort().join(' '), exact = (i: number) => words(estate(rows[i]!)).sort().join(' ') === key;
+  if (near) for (let i = 0; i < rows.length; i++) if (main.every(t => hay[i]!.includes(` ${t} `)) && exact(i) && !/^chateau\b/.test(estate(rows[i]!))) pool.push(i);
+  const all = pool;
   // Le nom exact écarte les homonymes ; les autres vins du même producteur restent, ils peuvent le contredire.
   if (owners.size) pool = pool.filter(i => owners.has(norm(rows[i]!.producer)));
+  const own = new Set(pool);
   pool = pool.filter(i => agrees(w, rows[i]!, hay[i]!));
   const drop = new Set([...main, ...words(w.appellation)]), extra = w.producer ? words(w.cuvee).filter(t => !drop.has(t)) : [];
-  const fine = extra.length ? pool.filter(i => extra.every(t => hay[i]!.includes(` ${t} `))) : [];
-  return { rows: (fine.length ? fine : pool).map(i => rows[i]!), known: fine.length > 0 };
+  const telling = extra.some(t => !COMMON.has(t)), fine = extra.length && (telling || !near) ? pool.filter(i => extra.every(t => hay[i]!.includes(` ${t} `))) : [];
+  if (fine.length) return { rows: fine.map(i => rows[i]!), known: true, near };
+  // Même domaine et même cuvée, mais appellation écrite autrement, ou homonyme mieux placé. La cuvée doit avoir un mot à elle.
+  const again = telling ? all.filter(i => (own.has(i) || exact(i)) && extra.every(t => hay[i]!.includes(` ${t} `)) && sameWine(w, rows[i]!, hay[i]!, base)) : [];
+  return again.length ? { rows: again.map(i => rows[i]!), known: true, near } : { rows: pool.map(i => rows[i]!), known: false, near };
 }
 
 /** Types de vin de LWIN pour chaque appellation, comptés une seule fois. */
@@ -105,18 +130,25 @@ export function places(base: LwinIndex): Set<string> {
 export function respell(w: Wine, base: LwinIndex): Proposal[] {
   const value = w.appellation ? nearName(w.appellation, places(base)) : ''; return value ? [{ field: 'appellation', value, was: w.appellation, sure: false, source: 'liste officielle de l’INAO' }] : [];
 }
+/** Régions de LWIN où se trouve chaque appellation. */
+const homes = new WeakMap<LwinIndex, Map<string, Set<string>>>();
+function regionsOf(base: LwinIndex): Map<string, Set<string>> {
+  let m = homes.get(base); if (m) return m; m = new Map();
+  for (const s of new Set(base.rows.map(r => r.region))) { const [region = '', place] = s.split(', '); if (place) { const k = cleanAppellation(place); m.set(k, (m.get(k) ?? new Set()).add(region)); } }
+  homes.set(base, m); return m;
+}
 const VALUE = { appellation: appellationOf, color: colorOf };
 const FEW = 3;
 /** `census` : base où compter les types par appellation. Différente seulement pour mesurer la fiabilité. */
 export function propose(w: Wine, base: LwinIndex, census = base): Proposal[] {
-  const { rows, known } = rowsOf(w, base), out: Proposal[] = [];
+  const { rows, known, near: loose } = rowsOf(w, base), out: Proposal[] = [];
   const only = (f: (r: LwinRow) => string) => { const v = new Set(rows.map(f)); return v.size === 1 ? [...v][0]! : ''; };
   out.push(...respell(w, base)); const near = out[0]?.value ?? '';
   // Un domaine fait souvent plusieurs appellations : jamais sûr, et rien sur la foi d'une ou deux lignes.
-  const place = w.appellation || !(known || rows.length >= FEW) ? '' : only(appellationOf);
+  const place = w.appellation || !(known || (!loose && rows.length >= FEW)) ? '' : only(appellationOf);
   if (place) out.push({ field: 'appellation', value: place, sure: false, source: 'base LWIN' });
   if (!w.color) {
-    const law = byAppellation(near || w.appellation || place, census), seen = only(colorOf);
+    const law = byAppellation(near || w.appellation || place, census), seen = loose && !known ? '' : only(colorOf);
     if (law && (!seen || seen === law.value)) out.push({ field: 'color', ...law, sure: law.sure && !!w.appellation && !near });
     // Il fait aussi plusieurs couleurs : sans la cuvée, ce serait deviner.
     else if (!law && seen && known) out.push({ field: 'color', value: seen, sure: false, source: 'base LWIN' });
